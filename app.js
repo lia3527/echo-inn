@@ -4,6 +4,7 @@ const KEY='echoInn.v3',COURSE='https://sat.cool/course/138',NEED=q.has('fast')?6
 // n：目前在第幾晚（0 是首頁）；done：玩完到第幾晚；其他欄位每晚重新開始
 let S={n:0,i:0,seen:[],done:0,eps:{}};
 try{const o=JSON.parse(localStorage[KEY]||'null');if(o)S=Object.assign(S,o);else{const v=JSON.parse(localStorage['echoInn.day1.v2']||'{}');if(v.url)S.url=v.url;S.mute=v.mute}}catch(e){}
+if(S.v!==5){S.v=5;S.n=0;S.i=0} // 劇情改版後，從門口重新開始這一晚
 const save=()=>{try{localStorage[KEY]=JSON.stringify(S)}catch(e){}};
 const today=()=>new Date().toLocaleDateString('en-CA');
 // ---------- 錄音存放 ----------
@@ -12,7 +13,8 @@ const dbDo=async(m,f)=>{const d=await db();try{return await new Promise((ok,no)=
 const getEp=k=>dbDo('readonly',s=>s.get(k)).catch(()=>null);let take=null;const loadTake=async()=>take||(take=(S.rec&&await getEp('n'+S.n))||null);
 // ---------- 聲音 ----------
 let ac,master,wind,playing=[];
-function audio(){if(!ac){const A=window.AudioContext||window.webkitAudioContext;if(!A)return null;ac=new A();master=ac.createGain();master.gain.value=S.mute?0:1;master.connect(ac.destination);
+const session=t=>{try{if(navigator.audioSession)navigator.audioSession.type=t}catch(e){}}; // iPhone 靜音鍵打開時也聽得到
+function audio(){if(!ac){const A=window.AudioContext||window.webkitAudioContext;if(!A)return null;session('playback');ac=new A();master=ac.createGain();master.gain.value=S.mute?0:1;master.connect(ac.destination);
   wind=noise(4,true);const f=ac.createBiquadFilter();f.type='lowpass';f.frequency.value=320;const g=ac.createGain();g.gain.value=.05;wind.connect(f).connect(g).connect(master);wind.start()}
   if(ac.state!=='running')ac.resume().catch(()=>{});return ac}
 function noise(sec,loop){const b=ac.createBuffer(1,ac.sampleRate*sec,ac.sampleRate),d=b.getChannelData(0);for(let i=0;i<d.length;i++)d[i]=Math.random()*2-1;const s=ac.createBufferSource();s.buffer=b;s.loop=!!loop;return s}
@@ -24,8 +26,13 @@ function chime(){if(!audio())return;[392,494,587,784].forEach((f,i)=>tone(f,ac.c
 function click(){if(audio())tone(170,ac.currentTime,.07,.2,'triangle')}
 function ring(){if(!audio())return;const t=ac.currentTime;for(let i=0;i<26;i++){tone(i%2?1180:940,t+i*.045,.22,.16);tone(i%2?2360:1880,t+i*.045,.12,.05)}}
 function purr(){if(!audio())return;for(let i=0;i<24;i++)tone(i%8<4?52:46,ac.currentTime+i*.055,.07,.3,'triangle')}
-function hush(){playing.forEach(x=>{try{x.stop?x.stop():x.pause()}catch(e){}});playing=[];if(window.speechSynthesis)speechSynthesis.cancel()}
-function speak(text,who,rate=.9){if(!window.speechSynthesis)return;hush();const u=new SpeechSynthesisUtterance(text),v=speechSynthesis.getVoices().filter(v=>/^en[-_]/i.test(v.lang));u.lang='en-US';u.voice=v.find(x=>/Samantha|Ava|Allison|Google US/i.test(x.name))||v.find(x=>/en[-_]US/i.test(x.lang))||v[0]||null;u.rate=rate;u.pitch=who==='Nora'||who==='旅社的人'?.75:1;speechSynthesis.speak(u)}
+function hush(){said++;playing.forEach(x=>{try{x.stop?x.stop():x.pause()}catch(e){}});playing=[];if(window.speechSynthesis)speechSynthesis.cancel()}
+const vid=(w,t)=>{let h=5381;for(const c of w+'|'+t)h=(h*33^c.codePointAt(0))>>>0;return h.toString(36)},clips={};
+const clip=(w,t)=>{const k=vid(w,t);return clips[k]||(clips[k]=fetch('voice/'+k+'.m4a').then(r=>{if(!r.ok)throw 0;return r.arrayBuffer()}).then(b=>ac.decodeAudioData(b)).catch(()=>{delete clips[k];return null}))};
+let said=0;
+async function speak(text,who){if(!audio())return;hush();const me=said,buf=await clip(CAST[who]||'you',text);if(me!==said)return;
+  if(buf){const s=ac.createBufferSource();s.buffer=buf;s.connect(master);s.start();playing.push(s);return}
+  if(!window.speechSynthesis)return;const u=new SpeechSynthesisUtterance(text);u.lang='en-US';u.rate=.9;speechSynthesis.speak(u)}
 async function plain(blob){hush();const a=new Audio(URL.createObjectURL(blob));playing.push(a);await a.play();return new Promise(r=>{a.onended=a.onpause=r})}
 async function onRadio(blob,echo){ // 收音機音色；echo 時加上山谷回聲
   if(!blob||!audio())return;hush();
@@ -42,8 +49,9 @@ new ResizeObserver(()=>place(true)).observe($('view'));
 function look(img,x,y,z,o={}){const first=!cur,change=img!==cur;cam=[x,y,z];if(change){const on=$('a').classList.contains('on')?'a':'b',off=on==='a'?'b':'a';$(off).src='img/'+img+'.jpg';$(off).classList.add('on');$(on).classList.remove('on');cur=img}
   place(first||(change&&o.cut!==false));dimTo(o.f);$('shade').style.opacity=o.dark||0;$('clock').classList.toggle('on',!!o.clock);$('clock').textContent=o.clock||'';
   $('view').className=[o.live&&'onair',o.sig&&'sig',o.k203&&'k203'].filter(Boolean).join(' ')}
-const IMG={1:['office','notice','inn-dark','lobby','lobby-key','room','st-empty','st-ready','st-live','inn-lit','lobby-book','lobby-radio'],2:['inn-day','lobby-plain','log','st-ready','st-live','log-new'],3:['inn-day','lobby-plain','notice','st-ready','st-live','st-empty']};
-const preload=n=>(IMG[n]||[]).forEach(x=>{new Image().src='img/'+x+'.jpg'});
+const IMG={1:['office','desk','notice','inn-dark','lobby','lobby-key','room','st-empty','st-ready','st-live','inn-lit','lobby-book','lobby-radio'],2:['inn-day','lobby-plain','log','st-ready','st-live','log-new'],3:['inn-day','lobby-plain','notice','st-ready','st-live','st-empty','lobby-radio','inn-dark']};
+const preload=n=>{(IMG[n]||[]).forEach(x=>{new Image().src='img/'+x+'.jpg'})};
+const ahead=()=>{if(!ac||!steps)return;[S.i,S.i+1].forEach(i=>(steps[i]&&steps[i].items||[]).forEach(x=>Array.isArray(x)&&clip(CAST[x[0]],x[1])))};
 // ---------- 介面小工具 ----------
 let run=0;const wait=ms=>new Promise(r=>setTimeout(r,ms));
 function el(t,c,x){const e=document.createElement(t);if(c)e.className=c;if(x!=null)e.textContent=x;return e}
@@ -56,11 +64,14 @@ function narr(t){const p=el('p','n',t);add(p);return p}
 const auto=(t,who)=>{if(!S.mute)speak(t,who)}; // 點到有英文的畫面就直接念
 function line(en,zh,who='旅社的人'){add(el('p','who',who),el('p','en',en),el('p','zh',zh),btn('再聽一次',()=>speak(en,who),'link'));auto(en,who)}
 function cont(t='繼續'){const b=btn(t,()=>{click();next()});add(b);focus(b)}
-const N=(img,x,y,z,t,b,o)=>()=>{look(img,x,y,z,o);narr(t);cont(b)};
-const W=(img,x,y,z,en,zh,b,o)=>()=>{look(img,x,y,z,o);line(en,zh);cont(b)};
+// 一場戲：每按一下多一句，前面說過的留在畫面上
+function T(place,...items){const f=()=>{const id=run,log=el('div','log'),p=$('panel');let k=0;if(place)log.append(el('p','place',place));const b=btn('繼續',()=>{click();step()},'go next');add(log,b);
+  const step=()=>{if(id!==run)return;if(k>=items.length)return next();log.querySelectorAll('.turn').forEach(x=>x.classList.add('old'));let label='繼續',shown=0;
+   while(k<items.length){const x=items[k];if(x.cam){if(shown)break;look(...x.cam)}else if(x.fx){if(shown)break;x.fx()}else if(x.b)label=x.b;else{if(shown)break;shown=1;const t=el('div','turn');
+     if(typeof x==='string')t.append(el('p','n',x));else{const[w,en,zh]=x;t.append(el('p','who'+(w[0]==='你'?' me':''),w),el('p','en',en),el('p','zh',zh),btn('再聽一次',()=>speak(en,w),'link'));auto(en,w)}
+     log.append(t);if(log.children.length>1){const d=t.getBoundingClientRect().top-p.getBoundingClientRect().top;p.scrollTo({top:Math.max(0,p.scrollTop+d-96),behavior:'smooth'})}}k++}
+   b.textContent=label;if(k>1)focus(b)};step()};f.items=items;return f}
 const mmss=s=>Math.floor(s/60)+':'+String(s%60).padStart(2,'0');
-const DIM={f:'brightness(.62)'},LATE={f:'brightness(.72)'};
-const V=(img,x,y,z,who,en,zh,aside,b,o)=>()=>{look(img,x,y,z,o);line(en,zh,who);if(aside)narr(aside);cont(b)};
 function opts(list,f){list.forEach(([en,zh],i)=>{const b=el('button','opt');b.type='button';b.append(el('b','',en),el('span','',zh));b.onclick=()=>{audio();click();f(i)};add(b)})}
 
 // ---------- 每晚可以說的話：[英文, 中文, 朗讀用] ----------
@@ -70,9 +81,9 @@ const SAY={
 3:[["I'm still here. Good night, everyone.",'我還在這裡。大家晚安。'],["I'm still here. Tonight I feel ＿＿＿.",'換成你今晚的感覺，例如 tired（累）、happy（開心）',"I'm still here. Tonight I feel tired."],[null,'用今天課裡學到的一句，或任何你想說的話']]};
 // ---------- 共用的步驟 ----------
 function explore(){look('st-empty',600,450,1);
- const T={radio:['收音機','指針停在 97。\n\n玻璃擦得很亮，\n只是沒有聲音。',[200,560,2],()=>hiss(2.2,.14)],phone:['電話','電話旁邊有一排小燈，\n寫著每個房間的號碼。\n\n哪個房間打來，\n哪一盞就會亮。',[130,800,2.3],click],mug:['杯子','杯子裡的咖啡，還有一點溫。',[1000,760,2.4],null],mic:['麥克風','桌面積了一層灰。\n只有麥克風，擦得很乾淨。',[795,570,2.3],null]};
- const chair=()=>{clear();look('st-empty',600,560,1.25);narr('停了很多年的電台，\n今天有人來過。\n\n桌子前面，有一張空椅子。');add(btn('坐下來',()=>{click();next()}),btn('還是回房間好了',()=>{click();clear();look('st-empty',966,600,2.3);narr('你走到樓梯口。\n黑貓沒有動，只是看著你。\n\n你想起那間會議室。\n這裡沒有客戶，也沒有同事。\n就算說得不好，也不會怎麼樣。');const b=btn('走回去，坐下來',()=>{click();next()});add(b);focus(b)},'go alt'))};
- const menu=()=>{clear();const all=Object.keys(T).every(k=>S.seen.includes(k));if(all)return chair();narr('塔頂是一間小小的播音室。\n你四處看了看。');const g=el('div','grid');Object.entries(T).forEach(([k,t])=>{g.append(btn('看看'+t[0],()=>{hush();look('st-empty',...t[2]);t[3]&&t[3]();if(!S.seen.includes(k))S.seen.push(k);save();clear();narr(t[1]);const b=btn('繼續',()=>{hush();look('st-empty',600,450,1);menu()});add(b);focus(b)},'go alt'+(S.seen.includes(k)?' seen':'')))});add(g)};menu()}
+ const T={radio:['收音機','指針停在 97。\n\n玻璃擦得很亮，\n只是沒有聲音。',[200,560,2],()=>hiss(2.2,.14)],phone:['電話','電話旁邊有一排小燈，\n寫著每個房間的號碼。\n\n哪個房間打來，\n哪一盞就會亮。',[130,800,2.3],click],mug:['杯子','杯子裡的咖啡，還有一點溫。\n\n可是 Nora 說，\n電台很久以前就停了。',[1000,760,2.4],null],mic:['麥克風','桌面積了一層灰。\n只有麥克風，擦得很乾淨。',[795,570,2.3],null]};
+ const chair=()=>{clear();look('st-empty',600,560,1.25);narr('停了很多年的電台，\n今天有人來過。\n\n桌子前面，有一張空椅子。');add(btn('坐下來',()=>{click();next()}),btn('還是回房間好了',()=>{click();clear();look('st-empty',966,600,2.3);narr('你走到樓梯口。\n黑貓沒有動，只是看著你。\n\n你想起那間會議室。\n這裡沒有客戶，也沒有同事。\n而且明天早上，你就要走了。');const b=btn('走回去，坐下來',()=>{click();next()});add(b);focus(b)},'go alt'))};
+ const menu=()=>{clear();const all=Object.keys(T).every(k=>S.seen.includes(k));if(all)return chair();narr('樓梯很長，每一階都很乾淨。\n\n塔頂是一間小小的播音室。\n你四處看了看。');const g=el('div','grid');Object.entries(T).forEach(([k,t])=>{g.append(btn('看看'+t[0],()=>{hush();look('st-empty',...t[2]);t[3]&&t[3]();if(!S.seen.includes(k))S.seen.push(k);save();clear();narr(t[1]);const b=btn('繼續',()=>{hush();look('st-empty',600,450,1);menu()});add(b);focus(b)},'go alt'+(S.seen.includes(k)?' seen':'')))});add(g)};menu()}
 function study(){const id=run,url=()=>S.url||COURSE;const dim=p=>`brightness(${(.6+.4*p).toFixed(3)})`;look('st-ready',600,450,1,{f:dim(0)});
  const open=()=>{const a=el('a','go',S.start?'回到英文課':'打開英文課，開始暖機');a.href=url();return a};
  const skip=()=>btn('試玩用：這次先跳過上課',()=>{S.start=S.start||Date.now();S.charged='skip';save();done()},'link');
@@ -86,13 +97,13 @@ function study(){const id=run,url=()=>S.url||COURSE;const dim=p=>`brightness(${(
 function record(){const id=run;document.title='回聲旅社｜第 '+S.n+' 晚';look('st-ready',760,560,1.5);hush();
  const L=SAY[S.n];
  let rec,stream,timer;S.pick=S.pick||0;
- const stopStream=()=>{stream&&stream.getTracks().forEach(t=>t.stop());stream=null};
+ const stopStream=()=>{stream&&stream.getTracks().forEach(t=>t.stop());stream=null;session('playback')};
  const pickUi=msg=>{clear();add(el('h2','','今晚想說什麼？'));if(S.eps[S.n]&&!S.rec)add(el('p','s','這一晚錄過了。按「就用這一版」之後，才會換掉舊的。'));const os=L.map((l,i)=>{const b=el('button','opt');b.type='button';b.append(el('b','',l[0]||'My own words'),el('span','',l[1]));b.onclick=()=>{audio();S.pick=i;save();upd();if(l[0])auto(l[2]||l[0]);else hush()};add(b);return b});
   const ls=btn('再聽一次',()=>speak(L[S.pick][2]||L[S.pick][0]),'link'),upd=()=>{os.forEach((b,i)=>b.setAttribute('aria-pressed',i===S.pick));ls.hidden=!L[S.pick][0]};add(ls);if(msg)add(el('p','err',msg));add(btn('開始錄音',start,'go rec'));
   if(msg)add(btn('不錄音，我直接說出口',()=>{take=null;S.norec=true;S.rec=false;save();next()},'go alt'));upd()};
  async function start(b){hush();b.disabled=true;
   if(!navigator.mediaDevices||!window.MediaRecorder)return pickUi('這個瀏覽器不能錄音。');
-  try{stream=await navigator.mediaDevices.getUserMedia({audio:true})}catch(e){return id===run&&pickUi(e.name==='NotFoundError'?'找不到麥克風。':'沒有麥克風權限。請在網址列旁允許麥克風，再試一次。')}
+  session('play-and-record');try{stream=await navigator.mediaDevices.getUserMedia({audio:true})}catch(e){return id===run&&pickUi(e.name==='NotFoundError'?'找不到麥克風。':'沒有麥克風權限。請在網址列旁允許麥克風，再試一次。')}
   if(id!==run)return stopStream();
   const ch=[];try{rec=new MediaRecorder(stream)}catch(e){stopStream();return pickUi('這個瀏覽器不能錄音。')}
   rec.ondataavailable=e=>e.data.size&&ch.push(e.data);rec.onstop=async()=>{clearInterval(timer);if(master)master.gain.value=S.mute?0:1;const bl=new Blob(ch,{type:rec.mimeType||'audio/webm'});stopStream();if(id!==run)return;if(bl.size<800)return pickUi('沒有錄到聲音，再試一次。');take=bl;S.norec=false;save();review()};
@@ -110,91 +121,220 @@ function finish(){const n=S.n;if(S.done<n)S.done=n;S.last=today();save();look(n=
  const h=el('p','s',n<3?'今晚到這裡就好。明天晚上，電台還會在。':'試玩版先做到這裡。你已經開口說了三個晚上。');add(h);
  if(n===3){[['你覺得 Nora 像剛認識你的人嗎？',['太熱情了','剛剛好','太冷淡了'],'q1'],['一個晚上的長度？',['太長','剛剛好','太短'],'q2']].forEach(([t,a,k])=>{add(el('p','n q',t));const g=el('div','three');a.forEach((x,i)=>{const b=el('button','opt',x);b.type='button';b.setAttribute('aria-pressed',S[k]===i);b.onclick=()=>{S[k]=i;save();g.querySelectorAll('.opt').forEach((y,j)=>y.setAttribute('aria-pressed',i===j))};g.append(b)});add(g)});add(el('p','s sp','答案只留在這支手機。想讓我知道，請到對話裡告訴 Claude。'))}
  add(btn('回到旅社門口',()=>{click();home()}))}
+// ---------- 配音：每個角色一種聲音（電腦上先用 Kokoro 配好，存在 voice/） ----------
+const CAST={'你':'you','你（心裡）':'you','你（小聲）':'you','Nora':'nora','旅社的人':'nora','客戶':'client','同事':'mate','紙上寫著':'eli','桌邊的小卡':'eli','小卡的背面':'eli','最後一行':'eli','門後的說明':'sign'};
+// ---------- 劇情：字串是敘述，[誰, 英文, 中文] 是對話，{at} 換鏡頭，{b} 改按鈕文字 ----------
+const at=(...a)=>({cam:a}),B=b=>({b}),LATE={f:'brightness(.72)'},DIM={f:'brightness(.62)'},LOW={f:'brightness(.5)'};
 const nights={
-// ---------------- 第 1 晚 ----------------
 1:[
-N('office',600,450,1,'三個星期前，公司和國外客戶開會。\n\n螢幕那頭問了一個問題，\n整間會議室都安靜下來。'),
-V('office',600,240,2,'客戶','Does anyone know why this happened?','有人知道為什麼會這樣嗎？','你知道。排程用錯了月份，\n那份資料就是你做的。','開口回答'),
-N('office',600,600,1.7,'你張開嘴，卻沒有聲音。\n\n三秒後，同事替你回答了。\n而且答錯了。'),
-N('office',600,450,1,'沒有人怪你。\n沒有人知道你其實會。','繼續',{f:'brightness(.55)'}),
-N('notice',560,450,1,'你請了兩個月的假。\n\n一天晚上，你翻一本講夜鳥的二手書，\n裡面掉出一張手寫的紙。','撿起來看'),
-V('notice',650,430,1.55,'紙上寫著','Host wanted. Echo Inn. No experience needed. Just say hello.','誠徵 host。回聲旅社。不需要經驗，只要會說 hello。'),
-N('notice',650,560,1.7,'Host，應該是接待客人的人吧。\n\n到一個沒有人認識你的地方，\n從 hello 開始。\n\n你把書和紙，都放進行李。','出發'),
-()=>{look('arrive',600,560,1.2);narr('紙的背面畫著地圖。\n\n你搭最後一班公車上山，\n再走一小段林間小路。\n天快黑的時候，你看見了燈。');cont()},
-V('inn-dark',650,600,3.1,'旅社的人',"Sorry, we're closed for the season.",'抱歉，這一季已經休息了。','一位女士提著燈，正要鎖門。'),
-V('inn-dark',650,600,3.1,'你',"I'm here about the job.",'我是來應徵的。'),
-V('inn-dark',655,590,3.6,'旅社的人','There is no job.','這裡沒有在徵人。',null,'把紙遞給她'),
-V('inn-dark',655,590,4,'旅社的人','Where did you get this?','你從哪裡拿到的？','她本來只想看一眼。\n\n然後她把燈拿近，又看了一次。'),
-V('inn-dark',650,600,3.1,'你','It was inside an old book.','夾在一本舊書裡。','遠處傳來公車開走的聲音。\n那是今天最後一班。'),
-V('inn-dark',655,590,3.6,'旅社的人','One night. You pay like everyone else.','就一晚。房錢照算。','她看了看路，又看了看你。','走進旅社'),
-N('lobby',600,450,1,'櫃台的名牌寫著：Nora Hale。\n\n她在登記簿上寫了 201，\n從爐子上的鍋子裡，盛了一碗湯。'),
-V('lobby',860,400,2,'Nora','Soup is included.','湯含在房錢裡。'),
-V('lobby',800,470,1.5,'你','I can greet guests. I can carry bags.','我可以接待客人，也可以搬行李。','她沒有回答，只指了指紙上的圖。'),
-V('notice',640,330,2.6,'Nora',"That's not a chimney. That's our radio tower.",'那不是煙囪，是我們的電台塔。','你一直以為，\n畫的是屋頂上的煙囪。'),
-V('lobby',860,400,2,'Nora','It wants a radio host.','上面找的是電台主持人。','Host 是接待客人的人，\n也是主持節目的人。\n\n你跑了這麼遠，原來弄錯了意思。'),
-V('lobby',270,300,2.1,'你','Is the station still open?','電台還在嗎？','塔就在窗外，沒有燈。'),
-V('lobby',860,400,2,'Nora','No.','沒有了。','她沒有打算多說。'),
-V('lobby-key',900,720,1.35,'Nora','Room 201. The bus leaves at nine.','201 號房。公車九點開。','她把鑰匙放在桌上。\n\n沒有工作，也沒有人留你。'),
-V('lobby-key',632,370,2.5,'Nora',"It's just for decoration. I don't listen to it.",'那是擺著好看的，我不聽。','她發現你在看櫃子上的收音機。\n\n你沒有問她這個。','上樓'),
-()=>{look('room',975,330,2.4);line('Front desk: dial 1. Outside line: not in service.','櫃台請撥 1。外線停用。','門後的說明');cont()},
-N('room',420,470,1.15,'你躺下來，又想起那場會議。\n那句話，你在心裡已經說得很順了。\n\n門外，傳來一聲貓叫。','開門看看',LATE),
-N('inn-dark',770,450,2.6,'通往塔的門沒有關好。\n\n一隻黑貓坐在樓梯上，\n佔著第三階，沒有要讓路的意思。','從牠旁邊走上去'),
+T('三個星期前，會議室',at('office',600,450,1),
+ '星期二下午，公司和國外客戶開視訊會議。\n有一批貨晚到，客戶很不高興。',
+ '你坐在最靠近門的位子。\n這種會議你每次都在，但從來不說話。\n\n英文信你看得懂，也會寫。\n就是開不了口。',
+ at('office',600,240,2),['客戶','The order was two weeks late. Does anyone know why this happened?','這批貨晚了兩個星期。有人知道為什麼會這樣嗎？'],
+ '你知道。\n排程表填錯了月份，那份表就是你做的。\n\n答案很短，你在心裡已經排好了。',
+ ['你（心裡）','The schedule had the wrong month.','排程表的月份填錯了。'],B('開口回答')),
+T('',at('office',600,600,1.7),
+ '你張開嘴，整間會議室都看過來。\n\n一秒。兩秒。三秒。\n沒有聲音。',
+ ['同事','Maybe it was the weather.','可能是天氣的關係。'],
+ '旁邊的同事替你回答了。\n答錯了，可是客戶點了點頭。',
+ at('office',600,240,1.7),['客戶',"The weather. Okay, let's move on.",'天氣啊。好，那我們繼續。'],
+ at('office',600,450,1),'散會後，沒有人怪你。\n因為沒有人知道，你其實會。\n\n只有坐你旁邊的小林，多看了你一眼。'),
+T('接下來的三個星期',at('office',600,450,1,{f:'brightness(.45)'}),
+ '那天晚上，你躺在床上，\n把那句話說了二十遍。\n每一遍都很順。',
+ '從那之後，手機一跳出會議通知，\n你的胃就先縮起來。\n\n你開始找理由不開會，\n連去茶水間都會繞路。',
+ '第三個星期，你把存了好幾年的假\n一次請完：兩個月。\n\n主管問你要去哪裡，\n你說還沒想好。這是實話。'),
+T('休假第一天，家裡',at('desk',560,450,1),
+ '下午下雨，你躲進一家二手書店，\n出來時手上多了一本講夜鳥的書。\n\n你對鳥沒有興趣，\n只是那本書看起來很安靜。',
+ '晚上，你翻到一半，\n有一張紙從書裡滑出來。',B('撿起來看'),
+ at('notice',650,430,1.55),['紙上寫著','Host wanted. Echo Inn. No experience needed. Just say hello.','誠徵 host。回聲旅社。不需要經驗，只要會說 hello。'],
+ '紙已經發黃，字是手寫的，\n背面還畫著一張地圖。',
+ 'Host，應該是在門口接待客人的人吧。\n搬搬行李，說聲歡迎光臨。\n這種英文，你會。',
+ at('notice',650,580,2),'最後那一句，你看了很久。\n\nJust say hello.\n\n很久沒有人對你的要求，\n低到你覺得自己做得到。',
+ '你上網查，這家旅社沒有網站，\n只查到地圖上那個小鎮，在國外的山裡，\n一天有兩班公車。',
+ '你不知道這張紙是哪一年寫的，\n也不知道那裡還缺不缺人。\n\n可是你有兩個月，\n而且那裡沒有人認識你。\n說錯了，也沒有人會記得。',B('收拾行李')),
+T('一個星期後，傍晚的山路',at('arrive',600,560,1.2),
+ '飛機，火車，再換一班上山的公車。\n開到最後，車上只剩你一個乘客。\n\n下車時，你想跟司機說謝謝，\n結果只點了點頭。',
+ '接下來要走一段林間小路。\n你一邊走，一邊練習等一下要說的話。',
+ ['你（小聲）',"Hello. I'm here about the job.",'你好，我是來應徵的。'],
+ at('arrive',620,430,1.7),'練到第五遍，天快黑了。\n\n樹林中間出現幾扇亮著的窗，\n旁邊有一座塔，塔上沒有燈。',
+ at('arrive',704,680,3.4),'路燈下坐著一隻黑貓。\n牠打了個呵欠，沒有讓路。\n\n你從牠旁邊繞過去，走向門口。'),
+T('回聲旅社門口',at('inn-dark',650,600,3.1),
+ '一位女士提著燈，正要把門鎖上。\n聽見腳步聲，她轉過身來。',
+ ['旅社的人',"Sorry, we're closed for the season.",'抱歉，這一季已經休息了。'],
+ '練了一路的句子，你一下子全忘了，\n只想得起最後幾個字。',
+ ['你',"Oh. I'm... I'm here about the job.",'喔，我……我是來應徵的。'],
+ ['旅社的人',"What job? We're not hiring.",'什麼工作？我們沒有在徵人。'],
+ ['你','But it says "Host wanted." Look.','可是這上面寫「誠徵 host」。你看。'],
+ at('inn-dark',655,590,4),'你把紙遞過去。\n\n她本來只想看一眼就還你，\n卻把燈拿近，從頭又看了一次。',
+ ['旅社的人','Where did you get this?','你從哪裡拿到的？'],
+ ['你','It was inside an old book. I bought it last week.','夾在一本舊書裡，我上個星期買的。'],
+ ['旅社的人','And you came all this way? For a piece of paper?','你就為了一張紙，跑這麼遠？'],
+ ['你','It says, "Just say hello." I thought I could do that.','上面寫「只要會說 hello」。我想，這個我應該做得到。'],
+ at('inn-dark',650,600,2.6),'她沒有笑。\n\n這時，山路那頭傳來引擎聲，\n越來越遠。',
+ ['你','Was that the last bus?','那是最後一班車嗎？'],
+ ['旅社的人','Yes, it was.','對，是最後一班。'],
+ '她看看路，又看看你的行李箱，\n嘆了一口氣，把門重新打開。',
+ at('inn-dark',655,590,3.6),['旅社的人','One night. You pay like everyone else.','就一晚。房錢照算。'],B('跟她進去')),
+T('旅社大廳',at('lobby',600,450,1),
+ '門一關上，風聲就不見了。\n大廳不大，爐子燒得很旺。\n\n牆上掛著房間鑰匙，\n有一個鉤子是空的。',
+ '櫃台的名牌寫著：Nora Hale。\n\n她翻開登記簿，只寫了 201，\n沒有問你的名字。',
+ '你剛坐下，\n她就在你面前放了一碗熱湯。',
+ at('lobby',800,470,1.5),['你',"Oh, I didn't order this.",'喔，我沒有點這個。'],
+ at('lobby',860,400,2),['Nora','Soup is included.','湯含在房錢裡。'],
+ '湯很燙，你一口一口慢慢喝。\n喝到一半，才想起自己是來找工作的。',
+ ['你','I can greet guests. I can carry bags, too.','我可以接待客人，也可以搬行李。'],
+ ['Nora','What guests?','什麼客人？'],
+ at('lobby',600,450,1),'你看了看四周。\n真的，除了你，只有那隻貓。',
+ ['Nora',"And it's not that kind of host. Look at the picture.",'而且不是那種 host。你看紙上的圖。'],
+ at('notice',640,330,2.6),['你','A house, and a chimney?','一棟房子，還有煙囪？'],
+ ['Nora',"That's not a chimney. That's our radio tower.",'那不是煙囪，是我們的電台塔。'],
+ ['你','So the host is...','所以這個 host 是……'],
+ ['Nora','A radio host.','電台主持人。'],
+ 'Host 是接待客人的人，\n也是主持節目的人。\n\n你跑了這麼遠，\n原來第一個字就看錯了。',
+ at('lobby',800,470,1.5),['你',"A radio host? I can't even speak in meetings.",'電台主持人？我連開會都不敢說話。'],
+ at('lobby',860,400,2),['Nora',"Then it's good there's no job.",'那幸好沒有這份工作。'],
+ '你分不出來，她是不是在開玩笑。',
+ at('lobby',270,300,2.1),'窗外就是那座塔，黑黑的。',
+ ['你','Is the station closed, too?','電台也休息了嗎？'],
+ at('lobby',860,400,2),['Nora','It closed a long time ago.','很久以前就停了。'],
+ '她把那張紙摺好，壓在登記簿下面，\n沒有還給你。'),
+T('',at('lobby-key',900,720,1.35),
+ '你喝完湯，她把一把鑰匙放在桌上。',
+ ['Nora','Room 201. The bus leaves at nine.','201 號房。公車九點開。'],
+ ['你','Nine in the morning?','早上九點嗎？'],
+ ['Nora',"Yes. It's never late.",'對。它從來不遲到。'],
+ '意思就是，明天早上，你就該走了。',
+ at('lobby-key',632,370,2.5),'你拿起鑰匙，看見櫃子上有一台收音機。\n很舊，但是擦得很亮。',
+ ['Nora',"That's just for decoration. I don't listen to it.",'那是擺著好看的，我不聽。'],
+ '你只是看了一眼，\n什麼都還沒問。',B('上樓')),
+T('201 號房，晚上',at('room',420,470,1.15),
+ '房間很小，很乾淨。\n你把行李放在床邊，沒有打開。',
+ at('room',975,330,2.4),['門後的說明','Front desk: dial 1. Outside line: not in service.','櫃台請撥 1。外線停用。'],
+ '手機也沒有訊號。\n今天晚上，沒有人找得到你。',
+ at('room',420,470,1.15,LATE),'你躺下來算了算：\n飛機、火車、公車，走了一段山路，\n換到一碗湯，和一份不存在的工作。',
+ '然後你又想起那場會議。\n\n你本來以為，離得夠遠，\n就會變得敢說話。\n可是剛才在門口，你還是差點說不出來。',
+ at('room',235,280,2.2,LATE),'窗外的塔還是黑的。\n\n你翻了個身，\n聽見門外有一聲貓叫。',B('開門看看')),
+T('走廊盡頭',at('inn-dark',770,450,2.6),
+ '走廊盡頭有一扇門，沒有關好，\n被風吹得一開一合。\n\n門後是往塔上的樓梯，\n黑貓就坐在第三階。',
+ '你本來只想把門關上。\n\n可是明天早上你就要走了。\n這麼遠都來了，\n只看一眼，應該沒關係。',B('走上去')),
 explore,
-N('st-ready',760,560,1.5,'你戴上耳機，靠近麥克風。\n\n你以為沒有人在聽。\n應該很簡單才對。','說點什麼',LATE),
-N('st-ready',600,560,1.7,'你張開嘴。\n\n又是那種安靜。\n跟那場會議一模一樣。','繼續',{f:'brightness(.5)'}),
-V('st-ready',600,680,1.6,'桌邊的小卡','Nervous? Learn one small thing first. Then say hello.','緊張嗎？先學一件小事，再說 hello。','和那張紙，是同樣的字。\n\n下面還有一行小字：\n「機器要暖機 3 分鐘，剛好。」','打開電源',LATE),
+T('塔上，麥克風前',at('st-ready',760,560,1.5,LATE),
+ '你坐下來，戴上耳機。\n只是想知道，坐在這裡是什麼感覺。',
+ '機器關著，整座山這麼安靜。\n你以為沒有人在聽，\n說一句話，應該很簡單才對。',
+ at('st-ready',600,560,1.7,LOW),'你張開嘴。\n\n一秒。兩秒。三秒。\n跟那場會議一模一樣。',
+ at('st-ready',600,680,1.6,LATE),'你正要摘下耳機，\n看見桌邊壓著一張小卡。',
+ ['桌邊的小卡','Nervous? Learn one small thing first. Then say hello.','緊張嗎？先學一件小事，再說 hello。'],
+ '和那張徵人的紙，是同一個人的字。\n\n他好像早就知道，\n會有人坐在這裡，說不出話。',
+ '下面還有一行小字：\n「機器要暖機 3 分鐘，剛好。」',B('打開電源')),
 study,record,
-air('手指放在播出鍵上。\n你的心跳很快。','...Hello?','……哈囉？'),
+air('機器熱好了，燈一盞一盞亮起來。\n\n你的手指放在播出鍵上，心跳很快。\n這裡不是會議室，\n沒有人在等你的答案。','...Hello?','……哈囉？'),
 echo,
-N('st-live',600,450,1,'你等了十分鐘，沒有人回應。\n\n你的手還在抖。\n可是你發現，自己在笑。','關燈下樓',DIM),
-V('lobby-book',860,700,1.35,'Nora',"The tower isn't for guests.",'塔不開放給房客。','Nora 還在櫃台對帳，沒有抬頭。',null,LATE),
-V('lobby-book',860,700,1.35,'你',"I'm sorry. The door was open.",'對不起，門沒有關。',null,null,LATE),
-V('lobby-book',860,400,2,'Nora',"Tower rule. Name first. People like to know who's talking.",'塔上的規矩，先報名字。大家會想知道是誰在說話。','她的筆停了一下。\n\n然後她闔上帳本，回房了。',null,LATE),
-N('lobby-radio',600,450,1,'過了幾秒，你才想到：\n\n你沒有告訴她，\n你在塔上說了話。','繼續',LATE),
-()=>{look('lobby-radio',632,370,2.4);hiss(5,.05);narr('櫃子上那台「擺著好看」的收音機，\n燈還亮著。');cont('第 1 晚結束')},
+T('',at('st-live',600,450,1,DIM),
+ '你坐在那裡，等了十分鐘。\n沒有人回應，電話也沒有響。',
+ '你的手還在抖，\n可是你發現，自己在笑。\n\n三個星期前卡住的地方，\n今天往前了一點點。',B('關燈下樓')),
+T('大廳，深夜',at('lobby-book',860,700,1.35,LATE),
+ '你放輕腳步下樓，\n想當作什麼都沒發生。\n\n可是大廳的燈還亮著。\nNora 坐在櫃台對帳，沒有抬頭。',
+ ['Nora',"The tower isn't for guests.",'塔不開放給房客。'],
+ ['你',"I'm sorry. The door was open.",'對不起，門沒有關好。'],
+ ['Nora',"I'll fix the door.",'我會把門修好。'],
+ ['你','I just wanted to look.','我只是想看看。'],
+ at('lobby-book',860,400,2,LATE),'她的筆停了一下。',
+ ['Nora',"Tower rule. Name first. People like to know who's talking.",'塔上的規矩，先報名字。大家會想知道是誰在說話。'],
+ ['你','Okay. Good night.','好。晚安。'],
+ at('lobby-radio',600,450,1,LATE),'她闔上帳本，提著燈回房了。\n\n你走到樓梯口，\n才覺得哪裡怪怪的。',
+ '你剛才說，你只是想看看。\n\n你沒有告訴她，\n你在塔上說了話。',
+ at('lobby-radio',632,370,2.4),{fx:()=>hiss(5,.05)},'櫃子上那台「擺著好看」的收音機，\n燈還亮著。',B('第 1 晚結束')),
 finish],
-// ---------------- 第 2 晚 ----------------
 2:[
-N('inn-day',600,450,1,'早上八點半。\n你拖著行李下樓。\n\nNora 站在門口，\n把那張紙還給你。'),
-V('inn-day',650,600,3.1,'Nora','The book. Do you have it with you?','那本書，你帶在身上嗎？'),
-V('inn-day',650,600,3.1,'你',"It's in my bag. Do you want to see it?",'在行李裡。你想看嗎？'),
-V('inn-day',655,590,3.6,'Nora','No.','不用。','她停了很久才回答。'),
-()=>{look('inn-day',700,560,3);drip();narr('屋簷滴下一大片水，\n剛好落在她的鞋上。\n\n她看看水，又看看你。');cont()},
-V('inn-day',690,590,3.2,'Nora','Can you climb a ladder?','你會爬梯子嗎？'),
-V('inn-day',690,590,3.2,'你','Yes. Is that a job?','會。這算工作嗎？'),
-V('inn-day',690,590,3.2,'Nora',"It's a gutter. Room and meals for four days.",'這是水溝。包吃住，四天。','山路那頭，九點的公車來了。'),
-function(){look('inn-day',600,520,1.4);narr('你想怎麼回答她？');opts([["I'll stay.",'我留下來。'],['Just four days.','就四天。']],i=>{S.stay=i;save();clear();look('inn-day',655,590,3.2);if(i)line("That's what I said.",'我說的就是四天。','Nora');else line("Four days. Then we'll see.",'先四天，到時候再說。','Nora');narr('公車開走了。\n你把行李拿回 201。');cont()})},
-N('inn-day',720,520,2.6,'白天，你清完一半的水溝，\n還順手把鬆掉的水管綁好。\n\nNora 站在下面看了一會兒，沒有說話。\n\n午餐的時候，\n你的盤子裡多了一個三明治。'),
-V('lobby-plain',800,450,1.5,'你','May I use the tower tonight?','今晚我可以用那座塔嗎？','傍晚，你先開口了。'),
-V('lobby-plain',860,400,2,'Nora','Nobody will hear you.','不會有人聽見的。'),
-V('lobby-plain',800,450,1.5,'你',"That's why I'm asking.",'所以我才敢問。','她想了一下。'),
-V('lobby-plain',860,400,2,'Nora',"Don't touch the red switch. And wipe your shoes.",'紅色開關別碰。還有，鞋底擦乾淨。','你在門口的墊子上，\n把鞋底擦了兩遍。','上塔'),
-N('log',600,450,1,'今晚，你注意到桌上有一本節目紀錄。\n\n每天一行，寫了很多年。','看最後一行',LATE),
-V('log',560,440,2,'最後一行','Clear night. At the end, I','晴朗的夜晚。最後，我','11 月 14 日，八年前。\n\n那一行，只寫到一半。','先把機器打開',LATE),
+T('第二天早上，旅社門口',at('inn-day',600,450,1),
+ '你睡得比想像中好。\n\n八點半，你拖著行李下樓，\n準備搭九點的公車。\n昨晚的事，你們誰都沒有提。',
+ at('inn-day',650,600,3.1),'Nora 站在門口，手上拿著那張紙，\n看起來已經站了一陣子。',
+ ['Nora','This is yours.','這是你的。'],
+ ['你','Thank you.','謝謝。'],
+ ['Nora','The book it was in. Do you have it with you?','夾著這張紙的那本書，你帶在身上嗎？'],
+ ['你',"Yes, it's in my bag. Do you want to see it?",'有，在行李裡。你想看嗎？'],
+ '你蹲下來，準備打開行李箱。',
+ at('inn-day',655,590,3.6),['Nora','No.','不用。'],
+ '她答得很快。\n可是你把拉鍊拉回去的時候，\n她還看著那個行李箱。'),
+T('',at('inn-day',700,560,3),{fx:()=>drip()},
+ '這時，屋簷滴下一大片水，\n剛好落在她的鞋上。\n\n她看看鞋子，又抬頭看看屋頂。',
+ ['你','Is the roof broken?','屋頂壞了嗎？'],
+ ['Nora',"It's the gutter. It's full of leaves.",'是屋簷的水溝，塞滿了葉子。'],
+ '她轉過來看你，\n像在看一把不知道好不好用的工具。',
+ ['Nora','Can you climb a ladder?','你會爬梯子嗎？'],
+ ['你','Yes. Is that a job?','會。這算是工作嗎？'],
+ ['Nora',"It's a gutter. Room and meals for four days.",'這是水溝。包吃住，四天。'],
+ at('inn-day',600,520,1.4),'山路那頭傳來引擎聲。\n九點整，公車來了。',
+ '上了車，你就會回到\n一直跳出會議通知的手機旁邊。\n\n留下來，你有四天，\n和一條水溝。'),
+function(){look('inn-day',600,520,1.4);narr('Nora 還在等你回答。');opts([["Okay. I'll stay.",'好，我留下來。'],['Okay. Just four days.','好，就四天。']],i=>{S.stay=i;save();clear();look('inn-day',655,590,3.2);if(i)line("That's what I said.",'我說的就是四天。','Nora');else line("For four days. Then we'll see.",'先四天，之後再說。','Nora');cont()})},
+T('',at('inn-day',600,520,1.4),
+ '你對司機搖了搖頭。\n公車等了一下，開走了。\n\n你第一次覺得，\n錯過一班車也可以這麼輕鬆。'),
+T('白天，屋頂邊的梯子上',at('inn-day',720,520,2.6),
+ '葉子比看起來多很多。\n你清了大半天，手套全黑了，\n才清完一半。',
+ '有一段水管鬆了，\n你順手把它綁好。\n\nNora 站在下面看了一會兒，\n什麼都沒說，又走進去了。',
+ '午餐的時候，\n你的盤子裡多了一個三明治。'),
+T('傍晚，大廳',at('lobby-plain',600,450,1),
+ '洗完手，你在大廳坐了一會兒。\n\n其實你整天都在想塔上的事。\n昨晚是偷偷上去的，\n今天，你想先問。',
+ at('lobby-plain',800,450,1.5),['你','May I use the tower tonight?','今晚我可以用那座塔嗎？'],
+ at('lobby-plain',860,400,2),['Nora','What for?','要做什麼？'],
+ ['你','I want to practice speaking.','我想練習說話。'],
+ ['Nora','Nobody will hear you.','不會有人聽見的。'],
+ ['你',"That's why I'm asking.",'所以我才敢問。'],
+ '她想了很久，\n久到你以為她不會回答了。',
+ ['Nora',"Don't touch the red switch. And wipe your shoes.",'紅色開關別碰。還有，鞋底擦乾淨。'],
+ ['你','What does the red switch do?','紅色開關是做什麼的？'],
+ ['Nora','Nothing you need.','你用不到。'],
+ '她轉身去添柴火。\n這就是可以的意思了。',B('擦乾淨鞋底，上塔')),
+T('塔上，晚上',at('log',600,450,1,LATE),
+ '昨晚你太緊張，沒有仔細看。\n今天你才發現，\n桌上有一本手寫的節目紀錄。',
+ '一天一行，寫了好多年。\n你翻到最後一頁。',
+ at('log',560,440,2,LATE),['最後一行','Clear night. At the end, I','晴朗的夜晚。最後，我'],
+ '日期是 11 月 14 日，八年前。\n\n前面每一行都寫得好好的，\n只有這一行，停在一半。',
+ '你想不出後面本來要寫什麼。\n先把機器打開吧。',B('打開電源')),
 study,record,
-air('昨天是偷偷上來的。\n今晚，你問過了。','Hello. This is Echo Inn.','哈囉，這裡是回聲旅社。'),
-N('st-live',600,450,1,'沒有人回應，\n電話也沒有響。\n\n你看看自己的手。\n今晚，沒有抖。','拿起筆',DIM),
-N('log-new',560,520,1.5,'你在紀錄本上，寫下今天的日期。\n\n八年來的第一行。','第 2 晚結束'),
+air('昨天你是偷偷上來的。\n今晚，你問過了。\n\n而且這一次，\n你知道第一句要說什麼。','Hello. This is Echo Inn.','哈囉，這裡是回聲旅社。'),
+T('',at('st-live',600,450,1,DIM),
+ '還是沒有人回應，\n電話也沒有響。\n\n你看看自己的手。\n今晚，沒有抖。',
+ '關機器之前，你又翻開那本紀錄。\n最後一行下面，還有很多空格。',B('拿起筆'),
+ at('log-new',560,520,1.5),'你寫上今天的日期，\n還有一句：Echo Inn. Hello.\n\n這是八年來的第一行。',B('第 2 晚結束')),
 finish],
-// ---------------- 第 3 晚 ----------------
 3:[
-N('inn-day',720,520,2.6,'第二天，你清完另外一半水溝。\n\nNora 從頭到尾檢查了一遍，\n把一樣東西放到你手上。\n\n是一片葉子。'),
-V('inn-day',655,590,3.6,'Nora','You missed one.','你漏了一片。','你不確定，\n這是批評還是玩笑。'),
-V('lobby-plain',800,450,1.5,'你','Who was the last host?','上一個主持人是誰？','晚餐後，你還在想那行只寫一半的紀錄。'),
-V('lobby-plain',860,400,2,'Nora',"His name was on the paper you didn't read.",'名字寫在你沒看仔細的那張紙上。',null,'把紙拿出來看'),
-N('notice',510,650,3,'紙的角落，有一個很小的簽名。\n\nEli。'),
-V('lobby-plain',800,450,1.5,'你','Where is he now?','他現在在哪裡？'),
-V('lobby-plain',860,400,2,'Nora','Not here.','不在這裡。','她把你的空盤子收走了。\n\n你聽得出來，這一題到此為止。','上塔'),
-V('st-ready',600,680,1.6,'小卡的背面',"Hello, this is Echo Inn. It's a quiet night.",'這裡是回聲旅社，今晚很安靜。','你把桌邊的小卡翻過來，\n背面是一句開場白。\n\n今晚，你想照著它念。','打開電源',LATE),
+T('第三天下午，屋簷下',at('inn-day',720,520,2.6),
+ '另外一半水溝，今天終於清完了。\n\n你爬下梯子，\nNora 從頭到尾檢查了一遍，\n然後把一樣東西放到你手上。\n是一片葉子。',
+ at('inn-day',655,590,3.6),['Nora','You missed one.','你漏了一片。'],
+ ['你','One leaf?','才一片葉子？'],
+ ['Nora','It always starts with one.','都是從一片開始的。'],
+ '她說得很認真。\n你不確定這是批評，還是玩笑。'),
+T('晚餐後，大廳',at('lobby-plain',600,450,1),
+ '你幫忙擦盤子，\n心裡還在想那行只寫一半的紀錄。\n\n你決定問問看。',
+ at('lobby-plain',800,450,1.5),['你','I saw the logbook in the tower. Who was the last host?','我在塔上看到節目紀錄。上一個主持人是誰？'],
+ at('lobby-plain',860,400,2),['Nora',"His name is on your paper. You didn't read it carefully.",'名字就在你那張紙上，是你沒看仔細。'],B('把紙拿出來看'),
+ at('notice',510,650,3),'你從頭看到尾。\n\n最下面的角落，\n有一個很小的簽名：Eli。',
+ at('lobby-plain',800,450,1.5),['你','Eli. So he wrote this?','Eli。所以這是他寫的？'],
+ at('lobby-plain',860,400,2),['Nora',"Yes. That's his writing.",'對，是他的字。'],
+ ['你','Where is he now?','他現在在哪裡？'],
+ ['Nora','Not here.','不在這裡。'],
+ '她把你手上的盤子拿過去，\n又擦了一遍。\n\n那個盤子，本來就是乾的。',
+ '你換了一個問題。',
+ ['你','May I use the tower again?','今晚我還可以用塔嗎？'],
+ ['Nora','You know where the stairs are.','樓梯在哪裡，你知道的。'],B('上塔')),
+T('塔上，晚上',at('st-ready',600,680,1.6,LATE),
+ 'Eli。\n原來那張小卡，也是他寫的。\n\n你拿起小卡，翻過來看。\n背面還有一行字。',
+ ['小卡的背面',"Hello, this is Echo Inn. It's a quiet night.",'這裡是回聲旅社，今晚很安靜。'],
+ '看起來是節目的開場白。\n\n你還沒想到今晚要說什麼，\n就先借他的來用。',B('打開電源')),
 study,record,
-air('你把小卡靠在麥克風旁邊，\n背面朝上。',"Hello, this is Echo Inn. It's a quiet night.",'這裡是回聲旅社，今晚很安靜。'),
-N('st-live',600,450,1,'說完了。\n\n你把推桿一支一支推回去，\n把杯子擺正，坐下來休息一下。\n\n只休息一下。','閉上眼睛',DIM),
-function(){look('st-empty',600,450,1,{dark:.94,clock:'02:03'});const id=run;wait(2600).then(()=>{if(id!==run)return;ring();look('st-empty',130,800,2.1,{dark:.25,k203:1});narr('電話響了。');const b=btn('看是哪個房間',()=>{click();next()});add(b);focus(b)})},
-function(){look('st-empty',130,780,2.9,{k203:1,dark:.15});narr('亮著的是：203。');const id=run,b=btn('接起來',()=>{hush();clear();click();look('st-empty',130,800,2.3,{k203:1,dark:.35});const p=narr('沒有人說話。\n\n只有很輕的呼吸聲。');breath();wait(5200).then(()=>{if(id!==run)return;click();look('st-empty',130,800,2,{dark:.45});p.textContent='沒有人說話。\n\n只有很輕的呼吸聲。\n\n然後，對方掛斷了。';cont()})});add(b);focus(b)},
-N('inn-dark',620,560,2.4,'旅社這一季已經休息。\n\n除了你，\n沒有別的客人。','第 3 晚結束',{f:'brightness(.6)'}),
+air('你把小卡靠在麥克風旁邊，\n背面朝著自己。\n\n第一句，照著念就好。',"Hello, this is Echo Inn. It's a quiet night.",'這裡是回聲旅社，今晚很安靜。'),
+T('',at('st-live',600,450,1,DIM),
+ '說完了。\n\n你把推桿一支一支推回去，\n在紀錄本寫下第二行。\n時間還早，你想坐一下再下樓。',
+ '爬了三天梯子，你真的累了。\n椅子很軟，風聲很輕。\n\n只閉一下眼睛就好。',B('閉上眼睛')),
+function(){look('st-empty',600,450,1,{dark:.94,clock:'02:03'});const id=run;wait(2600).then(()=>{if(id!==run)return;ring();look('st-empty',130,800,2.1,{dark:.25,k203:1});narr('一陣鈴聲把你吵醒。\n\n是塔上的電話。\n三個晚上以來，它第一次響。');const b=btn('看是哪個房間打來的',()=>{click();next()});add(b);focus(b)})},
+function(){look('st-empty',130,780,2.9,{k203:1,dark:.15});narr('那一排小燈，亮了一盞：203。');const id=run,b=btn('接起來',()=>{hush();clear();click();look('st-empty',130,800,2.3,{k203:1,dark:.35});line('Hello?','喂？','你');wait(1300).then(()=>{if(id!==run)return;clear();const p=narr('沒有人說話。\n\n只有很輕的呼吸聲。');breath();wait(5200).then(()=>{if(id!==run)return;click();look('st-empty',130,800,2,{dark:.45});p.textContent='沒有人說話。\n\n只有很輕的呼吸聲。\n\n然後，對方掛斷了。';cont()})})});add(b);focus(b)},
+T('',at('lobby-radio',640,190,2.7,{f:'brightness(.5)'}),
+ '你想起大廳牆上那排鑰匙。\n空的那個鉤子，就是 203。',
+ at('inn-dark',620,560,2.4,{f:'brightness(.6)'}),'可是旅社這一季已經休息了。\n\n除了你，\n沒有別的客人。',B('第 3 晚結束')),
 finish]};
 let steps=nights[1];
-function begin(n){S={n,i:0,seen:[],done:S.done,eps:S.eps,last:S.last,url:S.url,mute:S.mute,q1:S.q1,q2:S.q2};take=null;save();preload(n);show()}
+function begin(n){S={v:5,n,i:0,seen:[],done:S.done,eps:S.eps,last:S.last,url:S.url,mute:S.mute,q1:S.q1,q2:S.q2};take=null;save();preload(n);show()}
 function home(){run++;const id=run;hush();clear();S.n=0;take=null;save();document.title='回聲旅社 Echo Inn';$('day').textContent='';look(S.done?'inn-lit':'arrive',S.done?640:610,S.done?470:430,1);
  add(el('h1','','回聲旅社'),el('p','en','Echo Inn'));const d=S.done,nx=d+1;
  if(!d)add(el('p','s','一晚大約 10 分鐘，中間有 3 分鐘英文課。會用到聲音和麥克風，建議戴耳機。'),btn('開始第 1 晚',()=>{click();begin(1)}));
@@ -202,7 +342,7 @@ function home(){run++;const id=run;hush();clear();S.n=0;take=null;save();documen
  else add(el('p','s','前三晚都播完了。第 4 晚還在準備中。'));
  const box=el('div','eps');add(box);(async()=>{const list=[];for(const n of[1,2,3])if(n<=d)list.push([n,'第 '+n+' 晚',await getEp('n'+n)]);const old=await getEp('day1-v2');if(old)list.push([0,'舊版試玩的錄音',old]);if(id!==run||!list.length)return;box.append(el('h3','','你的節目'));
   list.forEach(([n,t,b])=>{const r=el('div','ep');r.append(el('span','',t));if(b)r.append(btn('聽',()=>onRadio(b),'link'));if(n)r.append(btn('再玩一次',()=>{click();begin(n)},'link'));box.append(r)})})()}
-function show(){if(!nights[S.n])return home();steps=nights[S.n];if(!(S.i>=0&&S.i<steps.length))S.i=0;run++;hush();clear();$('day').textContent='第 '+S.n+' 晚';document.title='回聲旅社｜第 '+S.n+' 晚';steps[S.i]()}
+function show(){if(!nights[S.n])return home();steps=nights[S.n];if(!(S.i>=0&&S.i<steps.length))S.i=0;run++;hush();clear();$('day').textContent='第 '+S.n+' 晚';document.title='回聲旅社｜第 '+S.n+' 晚';steps[S.i]();ahead()}
 const mu=()=>{$('mute').textContent=S.mute?'聲音：關':'聲音：開';$('mute').setAttribute('aria-pressed',!!S.mute)};
 // 從課程頁按上一頁回來時，馬上更新計時畫面
 addEventListener('pageshow',e=>{if(e.persisted&&S.n&&steps[S.i]===study)show()});
