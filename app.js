@@ -14,7 +14,7 @@ const getEp=k=>dbDo('readonly',s=>s.get(k)).catch(()=>null);let take=null;const 
 let ac,master,wind,playing=[];
 function audio(){if(!ac){const A=window.AudioContext||window.webkitAudioContext;if(!A)return null;ac=new A();master=ac.createGain();master.gain.value=S.mute?0:1;master.connect(ac.destination);
   wind=noise(4,true);const f=ac.createBiquadFilter();f.type='lowpass';f.frequency.value=320;const g=ac.createGain();g.gain.value=.05;wind.connect(f).connect(g).connect(master);wind.start()}
-  if(ac.state==='suspended')ac.resume().catch(()=>{});return ac}
+  if(ac.state!=='running')ac.resume().catch(()=>{});return ac}
 function noise(sec,loop){const b=ac.createBuffer(1,ac.sampleRate*sec,ac.sampleRate),d=b.getChannelData(0);for(let i=0;i<d.length;i++)d[i]=Math.random()*2-1;const s=ac.createBufferSource();s.buffer=b;s.loop=!!loop;return s}
 function tone(f,t,len,vol,type='sine'){const o=ac.createOscillator(),g=ac.createGain();o.type=type;o.frequency.value=f;g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(vol,t+.01);g.gain.exponentialRampToValueAtTime(.0001,t+len);o.connect(g).connect(master);o.start(t);o.stop(t+len+.05)}
 function hiss(len,vol){if(!audio())return;const n=noise(len),f=ac.createBiquadFilter(),g=ac.createGain();f.type='bandpass';f.frequency.value=1700;f.Q.value=.6;g.gain.setValueAtTime(vol,ac.currentTime);g.gain.linearRampToValueAtTime(0,ac.currentTime+len);n.connect(f).connect(g).connect(master);n.start();playing.push(n)}
@@ -74,15 +74,15 @@ function explore(){look('st-empty',600,450,1);
  const chair=()=>{clear();look('st-empty',600,560,1.25);narr('停了很多年的電台，\n今天有人來過。\n\n桌子前面，有一張空椅子。');add(btn('坐下來',()=>{click();next()}),btn('還是回房間好了',()=>{click();clear();look('st-empty',966,600,2.3);narr('你走到樓梯口。\n黑貓沒有動，只是看著你。\n\n你想起那間會議室。\n這裡沒有客戶，也沒有同事。\n就算說得不好，也不會怎麼樣。');const b=btn('走回去，坐下來',()=>{click();next()});add(b);focus(b)},'go alt'))};
  const menu=()=>{clear();const all=Object.keys(T).every(k=>S.seen.includes(k));if(all)return chair();narr('塔頂是一間小小的播音室。\n你四處看了看。');const g=el('div','grid');Object.entries(T).forEach(([k,t])=>{g.append(btn('看看'+t[0],()=>{hush();look('st-empty',...t[2]);t[3]&&t[3]();if(!S.seen.includes(k))S.seen.push(k);save();clear();narr(t[1]);const b=btn('繼續',()=>{hush();look('st-empty',600,450,1);menu()});add(b);focus(b)},'go alt'+(S.seen.includes(k)?' seen':'')))});add(g)};menu()}
 function study(){const id=run,url=()=>S.url||COURSE;const dim=p=>`brightness(${(.6+.4*p).toFixed(3)})`;look('st-ready',600,450,1,{f:dim(0)});
- const open=()=>{const a=el('a','go',S.start?'回到英文課':'打開英文課，開始暖機');a.href=url();a.target='_blank';a.rel='noopener';return a};
+ const open=()=>{const a=el('a','go',S.start?'回到英文課':'打開英文課，開始暖機');a.href=url();return a};
  const skip=()=>btn('試玩用：這次先跳過上課',()=>{S.start=S.start||Date.now();S.charged='skip';save();done()},'link');
  const done=()=>{if(id!==run)return;clearInterval(tm);run++;clear();document.title='暖機完成｜回聲旅社';chime();look('st-ready',600,450,1);narr(S.charged==='skip'?'機器熱好了。':'機器熱好了。\n收音機的燈慢慢亮起來。\n\n你也學了一件小事。');add(el('p','s',S.charged==='skip'?'這次沒有上課，正式玩的時候再補。':'想繼續上課也可以，電台會等你。'));cont('準備開播')};
  let tm;
- const clock=()=>{clear();add(el('h2','','機器正在暖機'));const t=el('p','time'),bar=el('div','bar'),f=el('i');bar.append(f);t.setAttribute('aria-live','off');add(t,bar,el('p','s','可以放心切到課程畫面，這裡會繼續計時。時間到會響一聲。'),open(),skip());
+ const clock=()=>{clear();add(el('h2','','機器正在暖機'));const t=el('p','time'),bar=el('div','bar'),f=el('i');bar.append(f);t.setAttribute('aria-live','off');add(t,bar,el('p','s','離開這一頁也會繼續計時。上完課按「上一頁」就會回來，沒回來的話，重新打開回聲旅社也會停在這裡。'),open(),skip());
   const tick=()=>{if(id!==run)return clearInterval(tm);const u=Math.min(NEED,(Date.now()-S.start)/1000);t.textContent=mmss(Math.ceil(NEED-u));f.style.width=u/NEED*100+'%';dimTo(dim(u/NEED));if(u>=NEED){S.charged='class';save();done()}};tick();if(id===run)tm=setInterval(tick,500)};
  if(S.charged)return done();if(S.start)return clock();
- add(el('h2','','上 3 分鐘英文課'),el('p','s','趁機器暖機，學一件小事就好，一個字、一句話都算。課程會在新分頁打開，這裡同時計時。'));const a=open();a.onclick=()=>{audio();S.start=Date.now();save();setTimeout(clock,50)};
- const d=el('details'),i=el('input');i.type='url';i.value=url();i.setAttribute('aria-label','課程網址');const m=el('p','err');m.setAttribute('aria-live','polite');i.oninput=()=>{const ok=/^https?:\/\/\S+\.\S+/i.test(i.value.trim());m.textContent=ok?'':'請貼上 http 或 https 開頭的網址。';if(ok){S.url=i.value.trim();save();a.href=S.url}};d.append(el('summary','','換一門課'),i,m);add(a,d,skip())}
+ add(el('h2','','上 3 分鐘英文課'),el('p','s','趁機器暖機，學一件小事就好，一個字、一句話都算。要回來時，按手機的「上一頁」。\n進度和計時都會留著。'));const a=open();a.onclick=()=>{audio();S.start=Date.now();save();setTimeout(clock,50)};
+ const d=el('details'),i=el('input');i.type='url';i.value=url();i.setAttribute('aria-label','課程網址');const m=el('p','err');m.setAttribute('aria-live','polite');i.oninput=()=>{const ok=/^https?:\/\/\S+\.\S+/i.test(i.value.trim());m.textContent=ok?'':'請貼上 http 或 https 開頭的網址。';if(ok){S.url=i.value.trim();save();a.href=S.url}};d.append(el('summary','','換一門課'),i,m);add(a,btn('我用別的 App 上課，只要計時',()=>{S.start=Date.now();save();clock()},'go alt'),d,skip())}
 function record(){const id=run;document.title='回聲旅社｜第 '+S.n+' 晚';look('st-ready',760,560,1.5);hush();
  const L=SAY[S.n];
  let rec,stream,timer;S.pick=S.pick||0;
@@ -204,5 +204,7 @@ function home(){run++;const id=run;hush();clear();S.n=0;take=null;save();documen
   list.forEach(([n,t,b])=>{const r=el('div','ep');r.append(el('span','',t));if(b)r.append(btn('聽',()=>onRadio(b),'link'));if(n)r.append(btn('再玩一次',()=>{click();begin(n)},'link'));box.append(r)})})()}
 function show(){if(!nights[S.n])return home();steps=nights[S.n];if(!(S.i>=0&&S.i<steps.length))S.i=0;run++;hush();clear();$('day').textContent='第 '+S.n+' 晚';document.title='回聲旅社｜第 '+S.n+' 晚';steps[S.i]()}
 const mu=()=>{$('mute').textContent=S.mute?'聲音：關':'聲音：開';$('mute').setAttribute('aria-pressed',!!S.mute)};
+// 從課程頁按上一頁回來時，馬上更新計時畫面
+addEventListener('pageshow',e=>{if(e.persisted&&S.n&&steps[S.i]===study)show()});
 $('mute').onclick=()=>{S.mute=!S.mute;save();mu();if(S.mute&&window.speechSynthesis)speechSynthesis.cancel();audio();if(master)master.gain.value=S.mute?0:1};
 mu();if(window.speechSynthesis)speechSynthesis.getVoices();if(S.n)preload(S.n);show();
