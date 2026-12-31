@@ -42,3 +42,21 @@ h3{font:600 17px/1.5 "Songti TC","Noto Serif TC",serif;margin:20px 0 2px;color:v
 @media(prefers-reduced-motion:reduce){*,*::before{animation:none!important;transition-duration:.01s!important}.onair #live{opacity:.35}}
 
 #names{position:absolute;left:422px;top:226px;width:270px;filter:var(--f,none)}#names span{display:block;height:66px;font:600 32px/44px 'Bradley Hand','Segoe Print','Comic Sans MS',cursive;color:#8a3f2c;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.tall #body>.go.rec{position:sticky;bottom:0;box-shadow:0 0 0 8px var(--bg);z-index:1}.tall .grid{position:sticky;bottom:0;background:var(--bg);box-shadow:0 0 0 8px var(--bg)}.stick{position:sticky;bottom:0;box-shadow:0 0 0 8px var(--bg);z-index:1}.opt.one{text-align:center}.wd{display:block;line-height:1.4;margin-bottom:8px;overflow-wrap:anywhere}label.q{display:block;margin:8px 0}
+
+/* 首頁：滿版入場畫面 */
+#sky,#beam{display:none}.home #sky{display:block}.home #view.lit #beam{display:block}
+#sky i{position:absolute;width:4px;height:4px;border-radius:50%;background:#ffe9c2;animation:tw 4.2s ease-in-out infinite}@keyframes tw{0%,100%{opacity:.1}50%{opacity:.9}}
+#beam{position:absolute;left:664px;top:254px;width:220px;height:160px;border-radius:50%;background:radial-gradient(#ffdb92aa,transparent 68%);mix-blend-mode:screen;animation:bm 5s ease-in-out infinite}@keyframes bm{0%,100%{opacity:.3}50%{opacity:1}}
+.home #app{position:relative;display:block}.home #view{position:absolute;inset:0}
+.home #view::after{content:"";position:absolute;inset:0;background:linear-gradient(#10141fcc,#10141f55 30%,transparent 46%,transparent 58%,#0f1310dd 84%,#0f1310)}
+.home #panel{position:absolute;inset:0;width:auto;min-height:0;max-height:none!important;border:0;background:none;display:flex;flex-direction:column;padding:calc(10px + env(safe-area-inset-top)) 26px calc(26px + env(safe-area-inset-bottom));transition:opacity .7s}
+.home #mute,.home .cta .s{color:#e6d5b5}.home #body{flex:1;width:100%;max-width:420px;margin:0 auto;display:flex;flex-direction:column}
+.title{text-align:center;padding-top:2.5dvh}.home h1{font-size:clamp(46px,14.5vw,64px);line-height:1.15;letter-spacing:.08em;margin:0 -.08em 0 0;text-shadow:0 2px 24px #0d111b}.sub{font:500 15px/1 Georgia,serif;letter-spacing:.5em;margin:10px -.5em 20px 0;color:var(--amber)}
+.dial{position:relative;display:flex;justify-content:space-between;align-items:flex-start;height:36px;width:min(270px,80%);margin:auto}.dial i{position:relative;width:1px;height:8px;background:#e6d5b599}.dial i.big{height:14px;background:#e6d5b5}.dial b{position:absolute;top:18px;left:-15px;width:30px;font:500 12px/1 Georgia,serif;color:#e6d5b5}
+.dial u{position:absolute;top:-5px;left:50%;width:2px;height:24px;margin-left:-1px;background:#ff7a4d;box-shadow:0 0 10px #ff7a4d;animation:tune 2.8s cubic-bezier(.3,.1,.2,1) both}@keyframes tune{0%{left:4%}45%{left:63%}70%{left:46%}100%{left:50%}}
+.cta{margin-top:auto;text-align:center}.cta .go{min-height:58px;font-size:18px}.cta .go.alt{background:#352b24ee}.cta .fine{font-size:14px;line-height:1.6;margin:14px 0 0}.cta .link{margin-top:8px;color:#e6d5b5}
+.enter #panel{opacity:0;pointer-events:none}.enter #stage{transition-duration:1.7s}.enter #shade{transition:opacity .8s .7s}
+.book #panel{background:#1b1917ee}.book .eps{flex:1;min-height:0;overflow-y:auto;margin-bottom:8px}.book #body{min-height:0}
+@media(max-height:480px){.sub{margin-bottom:10px}.home h1{font-size:40px}.title{padding:0}}
+@media(prefers-reduced-motion:reduce){#sky i{opacity:.5}}
+@media(max-height:600px){.cta .s:not(.fine){display:none}}

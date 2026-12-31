@@ -755,14 +755,23 @@ const END={1:['lobby-radio','公車明天早上九點開。\n可是你有點想�
 const LASTN=17;
 let steps=nights[1];
 function begin(n){S={v:7,n,i:0,seen:[],done:S.done,eps:S.eps,last:S.last,url:S.url,mute:S.mute,name:S.name,words:S.words,clue:S.clue};take=null;save();preload(n);show()}
-function home(){document.body.classList.remove('tall');run++;const id=run;hush();clear();S.n=0;take=null;save();document.title='回聲旅社 Echo Inn';$('day').textContent='';look(S.done?'inn-lit':'arrive',S.done?640:610,S.done?470:430,1);
- add(el('h1','','回聲旅社'),el('p','en','Echo Inn'));const d=S.done,nx=d+1;
- if(!d)add(el('p','s','一晚大約 10 分鐘，中間會去上一段英文課，不計時，上完再回來。會用到聲音和麥克風，建議戴耳機。'),btn('開始第 1 晚',()=>{click();begin(1)}));
- else if(nx<=LASTN){const early=S.last===today();if(early){add(el('p','s','今晚已經開口了，明天晚上再上塔吧。'),btn('試玩用：現在就看第 '+nx+' 晚',()=>{click();begin(nx)},'go alt'))}else add(el('p','s','電台還在等你。'),btn('開始第 '+nx+' 晚',()=>{click();begin(nx)}))}
- else add(el('p','s','十七個晚上都播完了。第 18 晚還在準備中。'));
- const box=el('div','eps');add(box);(async()=>{const list=[];for(let n=1;n<=Math.min(d,LASTN);n++)list.push([n,'第 '+n+' 晚',await getEp('n'+n)]);const old=await getEp('day1-v2');if(old)list.push([0,'舊版試玩的錄音',old]);if(id!==run||!list.length)return;box.append(el('h3','','你的節目'));
-  list.forEach(([n,t,b])=>{const r=el('div','ep');const sp=el('span','',t),wd=n&&S.words&&S.words[n];if(wd)sp.append(el('small','s wd',wd));r.append(sp);if(b)r.append(btn('聽',async x=>{if(x.textContent==='播放中')return;x.textContent='播放中';try{await onRadio(b)}finally{x.textContent='聽'}},'link'));else r.append(el('small','s','沒有錄音'));if(n)r.append(btn('再玩一次',()=>{click();begin(n)},'link'));box.append(r)})})()}
-function show(){if(!nights[S.n])return home();document.body.classList.remove('tall');steps=nights[S.n];if(!(S.i>=0&&S.i<steps.length))S.i=0;run++;hush();clear();$('day').textContent='第 '+S.n+' 晚';document.title='回聲旅社｜第 '+S.n+' 晚';steps[S.i]();ahead()}
+function home(){document.body.classList.remove('tall');document.body.classList.add('home');run++;const id=run;hush();clear();S.n=0;take=null;save();document.title='回聲旅社 Echo Inn';$('day').textContent='';
+ const d=S.done,nx=d+1,scene=()=>look(d?'inn-lit':'arrive',d?640:610,470,1);place(true);scene();$('view').classList.toggle('lit',!!d);
+ // 標題：收音機的刻度，指針滑到 97
+ const hd=el('div','title'),dial=el('div','dial');dial.setAttribute('aria-hidden','true');for(let f=88;f<=106;f++){const t=el('i',f%3===1?'big':'');if(f%3===1)t.append(el('b','',f));dial.append(t)}dial.append(el('u'));
+ hd.append(el('h1','','回聲旅社'),el('p','sub','ECHO INN'),dial);
+ const box=el('div','cta');let going=0;
+ // 按下去：標題淡出，鏡頭推向大門，再進入那一晚
+ const enter=n=>()=>{if(going)return;going=1;click();preload(n);document.body.classList.add('enter');cam=d?[640,610,4.2]:[610,520,3];place();$('shade').style.opacity=1;wait(matchMedia('(prefers-reduced-motion:reduce)').matches?0:1500).then(()=>{if(id===run)begin(n)})};
+ if(!d)box.append(el('p','s','夜裡的山路盡頭，有一家亮著燈的旅社。'),btn('走向旅社',enter(1)),el('p','s fine','一晚大約 10 分鐘，中間會去上一段英文課。\n會用到麥克風，建議戴耳機。'));
+ else if(nx<=LASTN){const early=S.last===today();box.append(el('p','s',early?'今晚已經開口了，明天晚上再上塔吧。':'燈還亮著，電台在等你。'),btn(early?'想先看第 '+nx+' 晚':'推開門，第 '+nx+' 晚',enter(nx),early?'go alt':'go'))}
+ else box.append(el('p','s','十七個晚上都播完了。第 18 晚還在準備中。'));
+ if(d)box.append(btn('翻開節目冊',book,'link'));add(hd,box)}
+// 節目冊：聽以前的錄音，或再玩一次
+async function book(){click();const id=++run;clear();document.body.classList.add('book');add(el('h2','','你的節目冊'));const box=el('div','eps');add(box,btn('闔上節目冊',()=>{click();document.body.classList.remove('book');home()},'go alt'));
+ const list=[];for(let n=1;n<=Math.min(S.done,LASTN);n++)list.push([n,'第 '+n+' 晚',await getEp('n'+n)]);const old=await getEp('day1-v2');if(old)list.push([0,'舊版試玩的錄音',old]);if(id!==run)return;
+ list.forEach(([n,t,b])=>{const r=el('div','ep'),sp=el('span','',t),wd=n&&S.words&&S.words[n];if(wd)sp.append(el('small','s wd',wd));r.append(sp);if(b)r.append(btn('聽',async x=>{if(x.textContent==='播放中')return;x.textContent='播放中';try{await onRadio(b)}finally{x.textContent='聽'}},'link'));else r.append(el('small','s','沒有錄音'));if(n)r.append(btn('再玩一次',()=>{click();begin(n)},'link'));box.append(r)})}
+function show(){if(!nights[S.n])return home();document.body.classList.remove('tall','home','enter','book');steps=nights[S.n];if(!(S.i>=0&&S.i<steps.length))S.i=0;run++;hush();clear();$('day').textContent='第 '+S.n+' 晚';document.title='回聲旅社｜第 '+S.n+' 晚';steps[S.i]();ahead()}
 const mu=()=>{$('mute').textContent=S.mute?'聲音：關':'聲音：開';$('mute').setAttribute('aria-pressed',!!S.mute)};
 // 從課程頁按上一頁回來時，馬上接著往下走
 addEventListener('pageshow',e=>{if(e.persisted&&S.n&&S.went&&steps[S.i].klass)show()});
