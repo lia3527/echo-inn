@@ -119,9 +119,8 @@ function echo(){const id=run;look('inn-lit',774,430,2.2,{sig:1});const p=narr('�
 const air=(intro,en,zh)=>function(){const id=run;look('st-ready',600,300,1.35);narr(intro);const b=btn('按下播出鍵',()=>{clear();click();look('st-live',600,250,1.7,{live:1});line(en,zh,'你');const go=btn('繼續說',async()=>{hush();clear();look('st-live',600,450,1,{live:1});const p=narr('');await loadTake();if(id!==run)return;const has=take&&!S.norec;p.textContent=has?'你的聲音傳出去了。':'現在，把想說的話說出口。';if(has)await onRadio(take);else{sayIt();await wait(1500)}if(id!==run)return;cont()});add(go);focus(go)});add(b);focus(b)};
 function finish(){const n=S.n;if(S.done<n)S.done=n;S.last=today();save();look(n===3?'inn-off':n===2?'lobby-empty':'lobby-radio',600,470,1,{f:'brightness(.55)'});add(el('h2','','第 '+n+' 晚結束'));
  loadTake().then(b=>{if(b&&!S.norec&&h.isConnected)h.after(btn('重聽今晚的節目',()=>{audio();onRadio(b)},'go alt'))});
- const h=el('p','s',n===1?'公車明天早上九點開。\n可是你有點想知道，她為什麼說自己不聽收音機。':n===2?'明天，你想問她：\n那本紀錄，為什麼只寫到一半？':'試玩版先做到這裡。你已經開口說了三個晚上。');add(h);
- if(n===3){[['你覺得 Nora 像剛認識你的人嗎？',['太熱情了','剛剛好','太冷淡了'],'q1'],['一個晚上的長度？',['太長','剛剛好','太短'],'q2']].forEach(([t,a,k])=>{add(el('p','n q',t));const g=el('div','three');a.forEach((x,i)=>{const b=el('button','opt',x);b.type='button';b.setAttribute('aria-pressed',S[k]===i);b.onclick=()=>{S[k]=i;save();g.querySelectorAll('.opt').forEach((y,j)=>y.setAttribute('aria-pressed',i===j))};g.append(b)});add(g)});add(el('p','s sp','答案只留在這支手機。想讓我知道，請到對話裡告訴 Claude。'))}
- add(btn('回到旅社門口',()=>{click();home()}))}
+ const h=el('p','s',n===1?'公車明天早上九點開。\n可是你有點想知道，她為什麼說自己不聽收音機。':n===2?'明天，你想問她：\n那本紀錄，為什麼只寫到一半？':'203 裡，明明沒有住人。\n\n你已經開口說了三個晚上。');add(h);
+ add(btn('回到旅社門口',()=>{click();home()},'go next'))}
 // ---------- 配音：每個角色一種聲音（電腦上先用 Kokoro 配好，存在 voice/） ----------
 const CAST={'你':'you','你（心裡）':'you','你（小聲）':'you','Nora':'nora','旅社的人':'nora','客戶':'client','同事':'mate','紙上寫著':'eli','桌邊的小卡':'eli','小卡的背面':'eli','最後一行':'eli','門後的說明':'sign'};
 // ---------- 劇情：字串是敘述，[誰, 英文, 中文] 是對話，{at} 換鏡頭，{b} 改按鈕文字 ----------
@@ -339,7 +338,7 @@ T('',at('st-live',600,450,1,DIM),
  '說完了。\n\n你把推桿一支一支推回去，\n在紀錄本寫下第二行。\n時間還早，你想坐一下再下樓。',
  '爬了兩天梯子，你真的累了。\n椅子很軟，風聲很輕。\n\n只閉一下眼睛就好。',B('閉上眼睛')),
 function(){look('st-empty',600,450,1,{dark:.94,clock:'02:03'});const id=run;wait(2600).then(()=>{if(id!==run)return;ring();look('st-empty',130,800,2.1,{dark:.25});narr('一陣鈴聲把你吵醒。\n\n是塔上的電話。\n三個晚上以來，它第一次響。');const b=btn('看是哪個房間打來的',()=>{click();next()});add(b);focus(b)})},
-function(){look('st-empty',130,780,2.9,{k203:1,dark:.15});narr('那一排小燈，亮了一盞：203。');const id=run,b=btn('接起來',()=>{hush();clear();click();look('st-empty',130,800,2.3,{k203:1,dark:.35});line('Hello? This is Echo Inn.','喂？這裡是回聲旅社。','你');wait(3400).then(()=>{if(id!==run)return;const p=narr('沒有人說話。\n只有很輕的呼吸聲。');breath();const c=btn('……',()=>{click();p.textContent='可是，對方沒有馬上掛斷。\n\n你也沒有。\n你們就這樣，誰都沒說話。';c.textContent='繼續';c.onclick=()=>{hush();click();clear();look('st-empty',130,800,2,{dark:.45});narr('然後，喀的一聲。\n\n燈熄了，電話斷了。');cont()}});add(c);focus(c)})});add(b);focus(b)},
+function(){look('st-empty',130,780,2.9,{k203:1,dark:.15});narr('那一排小燈，亮了一盞：203。');const id=run,b=btn('接起來',()=>{hush();clear();click();look('st-empty',130,800,2.3,{k203:1,dark:.35});line('Hello? This is Echo Inn.','喂？這裡是回聲旅社。','你');wait(3400).then(()=>{if(id!==run)return;const p=narr('沒有人說話。\n只有很輕的呼吸聲。');breath();const c=btn('不要掛斷，繼續聽',()=>{click();document.querySelectorAll('#body>:not(.n):not(.go)').forEach(x=>x.remove());p.textContent='可是，對方沒有馬上掛斷。\n\n你也沒有。\n你們就這樣，誰都沒說話。';c.textContent='繼續';c.onclick=()=>{hush();click();clear();look('st-empty',130,800,2,{dark:.45});narr('然後，喀的一聲。\n\n燈熄了，電話斷了。');cont()}});add(c);focus(c)})});add(b);focus(b)},
 T('',at('lobby-empty',640,190,2.7,{f:'brightness(.5)'}),
  '你想起大廳牆上那排鑰匙。\n空的那個鉤子，就是 203。',
  at('inn-203',620,500,1.25),'你走到塔的窗邊，往下看。\n\n整棟旅社都是暗的。\n只有二樓，有一扇窗亮著。',
