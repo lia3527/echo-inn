@@ -64,3 +64,9 @@ h3{font:600 17px/1.5 "Songti TC","Noto Serif TC",serif;margin:20px 0 2px;color:v
 #names.sg{left:660px;top:680px;width:260px}#names.sg span{color:#3a2822}
 
 #names.l5 span:nth-child(6),#names.l4 span:nth-child(4),#names.l4 span:nth-child(5){visibility:hidden}
+
+/* 首頁的「昨晚」、兩個並排的小連結、放不下時縮小 */
+.hook:not(:empty){margin:0 0 14px;padding:10px 16px 12px;border-radius:14px;background:#14161cd9;border:1px solid #e6d5b526}.cta .link{display:block;margin:6px auto 0}.dense .tiny{margin:0;line-height:1.35}.dense .opt span{display:block;line-height:1.4}.hook p{font:500 18px/1.65 "Songti TC","Noto Serif TC",serif;white-space:pre-line;margin:0;color:#fff3dc;text-shadow:0 1px 10px #0d111b}.hook .hl{font:500 13px/1.6 Georgia,"Noto Serif TC",serif;letter-spacing:.08em;color:var(--amber);margin-bottom:4px}.hook .old{color:#d8c7a6}.hook.far{text-align:left}.hook.far p:not(.hl){font-size:15px;line-height:1.5;margin-top:5px}
+.pack:not(.tall):not(.home) #panel{min-height:66dvh;max-height:70dvh}.pack .turn .n{font-size:18px;line-height:1.6}.pack .turn .en{font-size:20px}.pack .turn .link{min-height:34px;padding:2px 0}.pack .turn .go.alt{margin-top:2px;min-height:46px}.home .cta .s:empty{display:none}
+.links{display:flex;justify-content:space-between;gap:20px;margin-top:4px}.tiny{font-size:13px;margin:2px 0 4px}
+.dense .n{font-size:17px;line-height:1.55;margin-bottom:8px}.dense .en{font-size:20px}.dense p{margin-bottom:6px}.dense .opt{padding:7px 14px;margin-top:6px}.dense .go{min-height:46px;margin-top:8px}.dense.tall #panel{max-height:84dvh}.dense .grid .go{margin:0}.dense .grid{margin-top:6px}.dense #panel{max-height:74dvh}
