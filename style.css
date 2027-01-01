@@ -90,3 +90,7 @@ dialog{padding:16px 22px 0}dialog h2{margin:0}dialog label{margin:10px 0 4px}dia
 
 /* v17 讀過的旁白淡一點 */
 .n.read{opacity:.6}
+
+/* v18 小喇叭 */
+.nb{white-space:nowrap}.ear{display:inline-flex;align-items:center;justify-content:center;width:44px;height:44px;margin:-12px -10px -12px -2px;padding:0;border:0;background:none;color:var(--amber);vertical-align:middle;border-radius:50%}.ear svg{width:24px;height:24px;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}.ear:active{background:#f0ae4e33}
+.turn .zh{margin-bottom:12px}.three{margin-top:14px}.opt span{text-wrap:pretty}.say{position:relative}.say .opt{padding-right:52px}.say .ear{position:absolute;right:6px;top:50%;margin:-19px 0 0}

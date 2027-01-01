@@ -140,6 +140,9 @@ const ahead=()=>{if(!ac||!steps)return;[S.i,S.i+1].forEach(i=>(steps[i]&&steps[i
 let run=0;const wait=ms=>new Promise(r=>setTimeout(r,ms));
 function el(t,c,x){const e=document.createElement(t);if(c)e.className=c;if(x!=null)e.textContent=x;return e}
 function btn(x,f,c='go'){const b=el('button',c,x);b.type='button';b.onclick=()=>{audio();f(b)};return b}
+// 小喇叭：放在英文句子最後一個字的旁邊，不會自己掉到下一行
+const ear=f=>{const b=btn('',f,'ear');b.setAttribute('aria-label','再聽一次');b.innerHTML='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9.5v5h3.2L12 18.5v-13L7.2 9.5z" fill="currentColor" stroke="currentColor"/><path d="M15.2 9a4.2 4.2 0 0 1 0 6M17.8 6.4a8 8 0 0 1 0 11.2" fill="none" stroke="currentColor"/></svg>';return b};
+const withEar=(p,f)=>{const n=p.lastChild,g=el('span','nb');if(n&&n.nodeType===3){const k=n.data.trimEnd().lastIndexOf(' ')+1;g.append(n.data.slice(k).trimEnd());n.data=n.data.slice(0,k)}g.append(ear(f));p.append(g);return p},ears=f=>withEar([...document.querySelectorAll('#body .en')].pop(),f);
 const add=(...e)=>{$('body').append(...e);$('panel').scrollTop=0};
 const clear=()=>{due++;$('body').replaceChildren()};
 const focus=b=>{if(run>1)b.focus({preventScroll:true})};
@@ -149,19 +152,19 @@ const auto=(t,who,ms=0)=>{const k=++due,id=run;if(S.mute)return;if(!ms)return sp
 // 旁白先讀完，按「繼續」才出台詞和語音；很短的旁白不用多按，語音等一下再出來
 const SHORTN=10,len=t=>t.replace(/\s/g,'').length,readMs=n=>n?600+n*180:0,tail=t=>{const p=narr(t.split('\n\n').pop());p.classList.add('read')};
 const lead=(t,go)=>{if(len(t)<=SHORTN)return go(t,readMs(len(t)));narr(t);const b=btn('繼續',()=>{click();clear();go(null,350)});add(b);focus(b)}; // 點到有英文的畫面就直接念
-function line(en,zh,who='旅社的人'){add(el('p','who',who),el('p','en',fill(en)),el('p','zh',fill(zh)),btn('再聽一次',()=>speak(en,who),'link'));auto(en,who)}
+function line(en,zh,who='旅社的人'){add(el('p','who',who),withEar(el('p','en',fill(en)),()=>speak(en,who)),el('p','zh',fill(zh)));auto(en,who)}
 function cont(t='繼續'){const b=btn(t,()=>{click();next()});add(b);focus(b)}
 const fill=t=>t.replace(/\{name\}/g,S.name||'Host').replace('{close}',CLOSE[S.close||0][0]).replace('{closezh}',CLOSE[S.close||0][1]),voiced=t=>t.replace('{close}',CLOSE[S.close||0][0]).replace(/(My name is )?\{name\}\.? ?/g,'').trim();
 // 一場戲：每按一下多一句，前面說過的留在畫面上
 function T(place,...items){const f=()=>{const id=run,log=el('div','log'),p=$('panel');let k=0;if(place)log.append(el('p','place',place));const b=btn('繼續',()=>{click();step()},'go next');add(log,b);
   const step=()=>{if(id!==run)return;due++;let moved=0;if(k>=items.length)return next();log.querySelectorAll('.turn').forEach(x=>x.classList.add('old'));let label='繼續',shown=0;
-   while(k<items.length){const x=items[k];if(x.cam){if(shown)break;moved=1;look(...x.cam)}else if(x.fx){if(shown)break;x.fx()}else if(x.b)label=x.b;else if(x.try){label='在心裡說就好';const w=btn('小聲說一次',()=>{hush();w.replaceWith(el('p','n','旁邊只有樹。\n現在，小聲說一次。'));b.textContent='我說了';p.scrollTo({top:p.scrollHeight,behavior:'smooth'})},'go alt');log.lastChild.append(w);p.scrollTo({top:p.scrollHeight,behavior:'smooth'})}else{if(shown)break;shown=1;const t=el('div','turn'),put=x=>{const n=t.childElementCount;if(typeof x==='string')t.append(el('p','n',x));else{const[w,en,zh]=x;t.append(el('p','who'+(w[0]==='你'?' me':''),w),el('p','en',fill(en)),el('p','zh',fill(zh)),btn('再聽一次',()=>speak(en,w),'link'))}return n};
+   while(k<items.length){const x=items[k];if(x.cam){if(shown)break;moved=1;look(...x.cam)}else if(x.fx){if(shown)break;x.fx()}else if(x.b)label=x.b;else if(x.try){label='在心裡說就好';const w=btn('小聲說一次',()=>{hush();w.replaceWith(el('p','n','旁邊只有樹。\n現在，小聲說一次。'));b.textContent='我說了';p.scrollTo({top:p.scrollHeight,behavior:'smooth'})},'go alt');log.lastChild.append(w);p.scrollTo({top:p.scrollHeight,behavior:'smooth'})}else{if(shown)break;shown=1;const t=el('div','turn'),put=x=>{const n=t.childElementCount;if(typeof x==='string')t.append(el('p','n',x));else{const[w,en,zh]=x;t.append(el('p','who'+(w[0]==='你'?' me':''),w),withEar(el('p','en',fill(en)),()=>speak(en,w)),el('p','zh',fill(zh)))}return n};
      const told=()=>[...t.querySelectorAll('.n')].reduce((a,e)=>a+len(e.textContent),0);let wt=0;put(x);log.append(t);let say=typeof x==='string'?null:x;
      // 前兩晚字多：放得下就把下一句一起放出來，少按幾下
      if(S.n<3)for(let c=0;c<2;c++){const x=items[k],y=items[k+1],z=items[k+2];if(!(typeof y==='string'||Array.isArray(y))||(Array.isArray(y)&&(say||told()>SHORTN))||/秒/.test(x)||(z&&z.try))break;const n=put(y);if(t.offsetHeight>p.clientHeight-104){while(t.childElementCount>n)t.lastChild.remove();break}k++;if(Array.isArray(y)){say=y;wt=readMs(told())}}
      if(say)auto(say[1],say[0],Math.max(wt,moved?700:0));if(log.children.length>1){const d=t.getBoundingClientRect().top-p.getBoundingClientRect().top;p.scrollTo({top:Math.max(0,p.scrollTop+d-Math.max(8,Math.min(96,p.clientHeight-t.offsetHeight-90))),behavior:'smooth'})}}k++}
    b.textContent=label;if(k>1)focus(b)};step()};f.items=items;return f}
-const sayIt=()=>{const l=SAY[S.n][S.pick||0];if(l[0])add(el('p','en',l[0]),el('p','zh',l[1]));else if(S.learn)add(el('p','en',S.learn),el('p','zh','用它說一句話，或說任何你想說的'));else narr('說一句你自己的話。')};
+const sayIt=()=>{const l=SAY[S.n][S.pick||0];if(l[0])add(withEar(el('p','en',l[0]),()=>speak(l[2]||l[0],'你')),el('p','zh',l[1]));else if(S.learn)add(el('p','en',S.learn),el('p','zh','用它說一句話，或說任何你想說的'));else narr('說一句你自己的話。')};
 const mmss=s=>Math.floor(s/60)+':'+String(s%60).padStart(2,'0');
 function opts(list,f){list.forEach(([en,zh],i)=>{const b=el('button','opt');b.type='button';b.append(el('b','',fill(en)),el('span','',fill(zh)));b.onclick=()=>{audio();click();f(i)};add(b)})}
 
@@ -237,8 +240,8 @@ function record(){const id=run;document.title='回聲旅社｜第 '+S.n+' 晚';l
  const L=SAY[S.n];
  let rec,stream,timer;S.pick=S.pick||0;
  const stopStream=()=>{stream&&stream.getTracks().forEach(t=>t.stop());stream=null;session('playback')};
- const pickUi=msg=>{clear();document.body.classList.add('tall');place(true);const hd=el('div','hd');hd.append(el('h2','','今晚想說什麼？'));add(hd,el('p','s tiny','錄音只留在這支手機，不會上傳。'+(S.n>54?'\n太長的話，只說第一句也可以。':'')));if(msg)add(el('p','err',msg));if(S.eps[S.n]&&!S.rec)add(el('p','s','這一晚錄過了。按「就用這一版」之後，才會換掉舊的。'));const os=L.map((l,i)=>{const b=el('button','opt');b.type='button';b.append(el('b','',l[0]||S.learn||'My own words'),el('span','',l[0]||!S.learn?l[1]:'你今天帶回來的，用它說一句話吧'));b.onclick=()=>{audio();S.pick=i;save();upd();if(l[0])auto(l[2]||l[0]);else hush()};add(b);return b});
-  const ls=btn('再聽一次',()=>speak(L[S.pick][2]||L[S.pick][0]),'link'),upd=()=>{os.forEach((b,i)=>b.setAttribute('aria-pressed',i===S.pick));ls.style.visibility=L[S.pick][0]?'':'hidden'};hd.append(ls);const go=btn(msg?'再試一次':'開始錄音',start,'go rec'),no=btn(msg?'不錄音，直接說':'不錄音，我直接說出口',()=>{take=null;S.norec=true;S.rec=false;save();next()},msg?'go alt':'link mid');if(msg){const g=el('div','grid');g.append(go,no);add(g)}else add(go,no);
+ const pickUi=msg=>{clear();document.body.classList.add('tall');place(true);const hd=el('div','hd');hd.append(el('h2','','今晚想說什麼？'));add(hd,el('p','s tiny','錄音只留在這支手機，不會上傳。'+(S.n>54?'\n太長的話，只說第一句也可以。':'')));if(msg)add(el('p','err',msg));if(S.eps[S.n]&&!S.rec)add(el('p','s','這一晚錄過了。按「就用這一版」之後，才會換掉舊的。'));const os=L.map((l,i)=>{const b=el('button','opt');b.type='button';b.append(el('b','',l[0]||S.learn||'My own words'),el('span','',l[0]||!S.learn?l[1]:'你今天帶回來的，用它說一句話吧'));b.onclick=()=>{audio();S.pick=i;save();upd();if(l[0])auto(l[2]||l[0]);else hush()};const o=el('div','say');o.append(b);add(o);return b});
+  const ls=ear(()=>speak(L[S.pick][2]||L[S.pick][0])),upd=()=>{os.forEach((b,i)=>b.setAttribute('aria-pressed',i===S.pick));ls.style.visibility=L[S.pick][0]?'':'hidden';os[S.pick].after(ls)};const go=btn(msg?'再試一次':'開始錄音',start,'go rec'),no=btn(msg?'不錄音，直接說':'不錄音，我直接說出口',()=>{take=null;S.norec=true;S.rec=false;save();next()},msg?'go alt':'link mid');if(msg){const g=el('div','grid');g.append(go,no);add(g)}else add(go,no);
   upd()};
  async function start(b){hush();b.disabled=true;
   if(!navigator.mediaDevices||!window.MediaRecorder)return pickUi('這個瀏覽器不能錄音。');
@@ -256,11 +259,12 @@ function echo(){const id=run;look('inn-lit',774,430,2.2,{sig:1});const p=narr('�
 // 播出：先說固定台詞，再放玩家的錄音。劇情只回應固定台詞，不判斷錄音內容。
 const air=(intro,en,zh)=>{const f=function(){const id=run;look('st-ready',600,300,1.35);narr(intro);
  const out=async()=>{hush();clear();look('st-live',600,450,1,{live:1});const p=narr('');await loadTake();if(id!==run)return;const has=take&&!S.norec;p.textContent=has?'你的聲音傳出去了。':'麥克風還開著。\n現在，把想說的話說出口。';if(has){await onRadio(take);if(id===run)cont()}else{sayIt();cont('我說完了')}};
- const b=btn('按下播出鍵',()=>{clear();click();look('st-live',600,S.n<3?300:333,S.n<3?1:1.35,{live:1});if(S.n<4)line(en,zh,'你');else{add(el('p','s','這一句，換你自己說。'));tell(['你',en,zh]);add(btn('先聽塔裡的聲音說一次',()=>speak(en,'你'),'link'))}const go=btn(S.n<4?'繼續說':'我說完了',out);add(go);focus(go)});add(b);focus(b)};f.items=[['你',en,zh]];return f};
+ const b=btn('按下播出鍵',()=>{clear();click();look('st-live',600,S.n<3?300:333,S.n<3?1:1.35,{live:1});if(S.n<4)line(en,zh,'你');else{add(el('p','s','這一句，換你自己說。'));tell(['你',en,zh]);}const go=btn(S.n<4?'繼續說':'我說完了',out);add(go);focus(go)});add(b);focus(b)};f.items=[['你',en,zh]];return f};
 function finish(){const n=S.n,peek=n>S.done+1;if(S.done<n&&!peek){S.done=n;S.last=today()}if(S.marks)delete S.marks[n];save();look(END[n][0],600,470,1,n===60?{}:{f:'brightness(.82) saturate(1.05)',end:1});add(el('h2','','第 '+n+' 晚結束'));
  loadTake().then(b=>{if(b&&!S.norec&&h.isConnected)h.after(btn('重聽今晚的節目',()=>{audio();onRadio(b)},'go alt'))});
  const h=el('p','s',peek?'這是偷看，所以進度沒有往前。\n第 '+(S.done+1)+' 晚還在等你。':END[n][1]);if(S.learn)add(el('p','s','今天帶回來的：'+S.learn));add(h);
- add(btn('回到旅社門口',()=>{click();home()},'go next'))}
+ new Image().src='img/room.jpg';const away=n===38||n===39;
+ add(btn(away?'先停在這裡，休息一下':'回到房間',()=>{click();if(away)return home();run++;hush();clear();look('room',420,470,1.15,{f:'brightness(.85)'});narr('窗外，山谷的燈\n一盞一盞暗下來。\n\n今天，到這裡就好。');const b=btn('關燈，晚安',()=>{click();home()},'go next');add(b);focus(b)},'go next'))}
 const beep=(f,d,len,vol,type)=>{if(audio())tone(f,ac.currentTime+d,len,vol,type)};
 // ---------- 去上英文課，再回來（不計時） ----------
 const BACK=['你把它小聲說了兩次。\n\n第二次，比第一次順。','黑貓聽你說了一遍，\n眨了一下眼睛。\n\n應該是聽懂了。','你對著窗戶說了一次。\n\n玻璃上，起了一小塊霧。','你把它寫在手心。\n\n走上樓梯的時候，\n又看了一眼。','第一次，說得有點快。\n你慢下來，再說一次。\n\n這次，像是你自己的話了。','你把它寫在紙條上，\n壓在杯子底下。\n\n今晚說不定用得到。'];
@@ -273,22 +277,22 @@ const klass=(cam,why,back)=>{const f=function(){const id=run,url=()=>S.url||COUR
  add(a,el('p','s sp','不計時。上完按手機的「上一頁」就會回來。'),(()=>{const r=el('div','links');r.append(btn('換課程連結',settings,'link'),btn('我用別的 App',()=>{click();S.went=1;save();home2()},'link'),btn('今天先不上課',()=>{click();next()},'link'));return r})())};f.klass=1;return f};
 // ---------- 其他玩法 ----------
 const linesOf=x=>x.flatMap(y=>Array.isArray(y)?[y]:[]);
-const tell=([w,en,zh])=>add(el('p','who'+(w[0]==='你'?' me':''),w),el('p','en',fill(en)),el('p','zh',fill(zh)));
+const tell=([w,en,zh])=>add(el('p','who'+(w[0]==='你'?' me':''),w),withEar(el('p','en',fill(en)),()=>speak(en,w)),el('p','zh',fill(zh)));
 // 聽聽看：先不給字幕，聽出缺的那個字
 const hear=o=>{const f=function(){const id=run,[w,en,zh]=o.line;look(...o.cam);if(o.fx)o.fx();let miss=0,over=0,heard=0;const ui=msg=>{clear();msg?narr(msg):tail(o.intro);const sh=el('p','en'),pt=o.show.split('＿＿＿');sh.append(pt[0],el('span','gap'),pt[1]);sh.querySelector('.gap').setAttribute('aria-label','空格');add(el('p','who',w),sh);const g3=el('div','three');
-  add(btn('再聽一次',()=>{heard=1;speak(en,w);hiss(3,.05)},'link'));add(g3);o.opts.forEach((t,i)=>{const b=el('button','opt one');b.type='button';b.append(el('b','',t));b.onclick=()=>{audio();click();if(i===o.ok)return done(o.right);miss++;miss>1?done('你又聽了一次，這次聽清楚了。'):ui(o.wrong)};g3.append(b)});
+  ears(()=>{heard=1;speak(en,w);hiss(3,.05)});add(g3);o.opts.forEach((t,i)=>{const b=el('button','opt one');b.type='button';b.append(el('b','',t));b.onclick=()=>{audio();click();if(i===o.ok)return done(o.right);miss++;miss>1?done('你又聽了一次，這次聽清楚了。'):ui(o.wrong)};g3.append(b)});
   add(btn('聽不到聲音，直接看文字',()=>done(o.right),'link mid'))};
-  const done=t=>{if(id!==run)return;over=1;hush();clear();tell(o.line);add(btn('再聽一次',()=>speak(en,w),'link'));narr(t);cont();auto(en,w)};
+  const done=t=>{if(id!==run)return;over=1;hush();clear();tell(o.line);narr(t);cont();auto(en,w)};
   lead(o.intro,(short,ms)=>{document.body.classList.add('tall');place(true);ui(short);if(!S.mute)wait(Math.max(500,ms)).then(()=>{if(id===run&&!over&&!miss&&!heard&&!document.hidden){speak(en,w);hiss(3.2,.05)}})})};f.items=[o.line];return f};
 
 // 選一句回答，對方的反應會不同
-const pick=(cam,ask,...list)=>{const f=function(){look(...cam);if(Array.isArray(ask)){tell(ask);add(btn('再聽一次',()=>speak(ask[1],ask[0]),'link'));auto(ask[1],ask[0])}else narr(ask);
+const pick=(cam,ask,...list)=>{const f=function(){look(...cam);if(Array.isArray(ask)){tell(ask);auto(ask[1],ask[0])}else narr(ask);
   opts(list.map(l=>[l[0],l[1]]),i=>{S.ans=S.ans||{};S.ans[S.i]=i;save();clear();T('',['你',list[i][0],list[i][1]],...list[i].slice(2))()})};f.items=[...(Array.isArray(ask)?[ask]:[]),...list.flatMap(l=>[['你',l[0],l[1]],...linesOf(l.slice(2))])];return f};
 // 一人一句：對方說完，換玩家自己說出口（不錄音、不檢查）
-const talk=(cam,intro,...ls)=>{const f=function(){let k=0;look(...cam);const ask=(short,ms)=>{const l=ls[k];clear();if(!k)short?narr(short):tail(intro);tell(l);add(btn('再聽一次',()=>speak(l[1],l[0]),'link'));auto(l[1],l[0],ms);const b=btn('換我說',()=>{hush();click();mine(ls[k+1])});add(b);focus(b)},
- mine=l=>{clear();add(el('p','s','輪到你了，小聲說也可以。'));tell(l);add(btn('先聽一次',()=>speak(l[1],l[0]),'link'));const b=btn('我說完了',()=>{hush();click();k+=2;k<ls.length?ask():next()});add(b);focus(b)};lead(intro,ask)};f.items=ls;return f};
+const talk=(cam,intro,...ls)=>{const f=function(){let k=0;look(...cam);const ask=(short,ms)=>{const l=ls[k];clear();if(!k)short?narr(short):tail(intro);tell(l);auto(l[1],l[0],ms);const b=btn('換我說',()=>{hush();click();mine(ls[k+1])});add(b);focus(b)},
+ mine=l=>{clear();add(el('p','s','輪到你了，小聲說也可以。'));tell(l);const b=btn('我說完了',()=>{hush();click();k+=2;k<ls.length?ask():next()});add(b);focus(b)};lead(intro,ask)};f.items=ls;return f};
 // 找東西：看懂英文，才知道去哪裡找
-const find=(cam,intro,clue,...spots)=>{const f=function(){const ui=msg=>{clear();look(...cam);msg?narr(msg):tail(intro);add(el('p','who',clue[0]),el('p','en',clue[1]));const z=btn('看中文',()=>{const p=el('p','zh',clue[2]);z.replaceWith(p)},'link');add(z);const g=el('div','grid');
+const find=(cam,intro,clue,...spots)=>{const f=function(){const ui=msg=>{clear();look(...cam);msg?narr(msg):tail(intro);add(el('p','who',clue[0]),withEar(el('p','en',clue[1]),()=>speak(clue[1],clue[0])));const z=btn('看中文',()=>{const p=el('p','zh',clue[2]);z.replaceWith(p)},'link');add(z);const g=el('div','grid');
    spots.forEach(([t,c,text,ok])=>g.append(btn(t,()=>{hush();click();look(...c);clear();narr(text);if(ok)cont();else{const b=btn('再找找看',()=>ui('不是這裡。再看一次那句話。'));add(b);focus(b)}},'go alt')));add(g)};look(...cam);lead(intro,(short,ms)=>{ui(short);auto(clue[1],clue[0],ms)})};f.items=[clue];return f};
 // 排節目：照自己喜歡的順序點
 const order=(cam,intro,parts,after)=>{const f=function(){look(...cam);const got=[];const ui=()=>{clear();narr(got.length?'節目單：'+got.map((i,k)=>(k+1)+'. '+parts[i][0]).join('　'):intro);
@@ -879,7 +883,7 @@ const END={1:['lobby-radio','公車明天早上九點開。\n可是你有點想�
 // 把打散的字排成一句話
 const build=(cam,intro,[w,en,zh],after)=>{const f=function(){look(...cam);document.body.classList.add('tall');place(true);const words=en.split(' '),mix=words.map((x,i)=>i).sort((a,b)=>(a*7+3)%words.length-(b*7+3)%words.length||a-b);let got=[];
  const ui=msg=>{clear();narr(msg||intro);add(el('p','en slot',got.map(i=>words[i]).join(' ')||'……'),el('p','zh',zh));const g=el('div','chips');mix.filter(i=>!got.includes(i)).forEach(i=>g.append(btn(words[i],()=>{click();const k=got.length;if(words[i]===words[k]){got.push(got.includes(k)?i:k);if(got.length===words.length)return done();ui()}else ui('好像不是這個字。\n再想想看，前面是「'+(got.map(j=>words[j]).join(' ')||'開頭')+'」。')},'chip')));add(g,btn('直接看完整的句子',done,'link'))};
- const done=()=>{document.body.classList.remove('tall');clear();tell([w,en,zh]);add(btn('再聽一次',()=>speak(en,w),'link'));narr(after);cont();auto(en,w)};ui()};f.items=[[w,en,zh]];return f};
+ const done=()=>{document.body.classList.remove('tall');clear();tell([w,en,zh]);narr(after);cont();auto(en,w)};ui()};f.items=[[w,en,zh]];return f};
 // 線索牆：先寫下自己的猜想
 const wall=(key,cam,intro,list)=>function(){look(...cam);narr(intro);opts(list.map(x=>x.slice(0,2)),i=>{S.clue=S.clue||{};S.clue[key]=i;save();clear();narr('你在紙上寫下：'+list[i][0]+'\n\n'+list[i][2]);cont()})};
 // 選自己的結尾，之後每晚都用這一句
@@ -1696,7 +1700,7 @@ function radio(d,gap){const r=el('div','hook');if(!d)return r;const far=gap>3&&d
 // 很累的那天：上塔說一句就好，劇情不前進
 const QUICK=[["Hello, valley. I'm tired tonight. Good night.",'哈囉，山谷。我今晚很累，晚安。','磨坊那邊，有一扇窗亮了一下。\n\n像是有人說：知道了。'],["Just one line tonight. I'm here.",'今晚只有一句：我在。','遠遠的，有一隻羊叫了一聲。\n\n時間抓得剛剛好。'],['It was a long day. See you tomorrow.','今天好長。明天見。','山路上，一輛車慢慢開過。\n\n經過塔下的時候，\n車燈閃了兩下。'],['No show tonight. Only good night.','今晚沒有節目，只有晚安。','一隻貓頭鷹停在塔頂。\n\n牠聽完了，才飛走。'],["I'm still here. Sleep well, everyone.",'我還在。大家好好睡。','很遠的一扇窗，\n比平常晚了一點才關燈。'],['My day was heavy. Now I can rest.','今天很沉重。現在可以休息了。','風從窗縫吹進來。\n\n黑貓換了一邊，繼續睡。'],['One line is enough. Good night.','一句就夠了。晚安。','你關掉機器，\n才發現桌上有一杯熱茶。\n\n不知道是誰放的。']];
 function quick(){click();run++;const q=QUICK[new Date().getDate()%QUICK.length];document.body.classList.remove('home');hush();clear();$('day').textContent='只報個平安';look('st-ready',600,300,1.35);narr('你沒有開大燈。\n\n今晚不用準備什麼。\n說一句，就可以回去睡了。');
- const b=btn('按下播出鍵',()=>{clear();click();look('st-live',600,333,1.35,{live:1});add(el('p','s','這一句，自己說。小聲也可以。'));tell(['你',q[0],q[1]]);add(btn('先聽塔裡的聲音說一次',()=>speak(q[0],'你'),'link'));const c=btn('我說完了',()=>{hush();clear();click();S.quiet=today();save();look('valley',600,450,1);narr(q[2]);const e=btn('關燈，晚安',()=>{click();home()});add(el('p','s','故事停在原來的地方，等你有力氣再來。'),e);focus(e)});add(c);focus(c)});add(b);focus(b)}
+ const b=btn('按下播出鍵',()=>{clear();click();look('st-live',600,333,1.35,{live:1});add(el('p','s','這一句，自己說。小聲也可以。'));tell(['你',q[0],q[1]]);const c=btn('我說完了',()=>{hush();clear();click();S.quiet=today();save();look('valley',600,450,1);narr(q[2]);const e=btn('關燈，晚安',()=>{click();home()});add(el('p','s','故事停在原來的地方，等你有力氣再來。'),e);focus(e)});add(c);focus(c)});add(b);focus(b)}
 // 節目冊：聽以前的錄音，或再玩一次
 async function book(){click();const id=++run;clear();document.body.classList.add('book');add(el('h2','','你的節目冊'));const box=el('div','eps');add(box,btn('闔上節目冊',()=>{click();document.body.classList.remove('book');home()},'go alt'));
  const list=[];for(let n=1;n<=Math.min(S.done,LASTN);n++)list.push([n,'第 '+n+' 晚',await getEp('n'+n)]);const old=await getEp('day1-v2');if(old)list.push([0,'舊版試玩的錄音',old]);if(id!==run)return;
