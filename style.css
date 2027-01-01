@@ -81,3 +81,9 @@ h3{font:600 17px/1.5 "Songti TC","Noto Serif TC",serif;margin:20px 0 2px;color:v
 .cta .s{margin-bottom:8px}.cta .links{margin-top:6px}.cta .links .link{display:inline-block;margin:0}.home #panel{padding-bottom:calc(16px + env(safe-area-inset-bottom))}
 @media(max-height:600px){.home #stage{margin-top:-46px}.home h1{font-size:40px}.sub{margin-bottom:10px}}
 dialog{padding:16px 22px 0}dialog h2{margin:0}dialog label{margin:10px 0 4px}dialog .err:empty{display:none}dialog .row{margin-top:10px;padding-top:2px}dialog>.go{position:sticky;bottom:0;margin:10px 0 0;box-shadow:0 0 0 12px #211c18,0 20px 0 12px #211c18}dialog::after{content:"";display:block;height:18px}
+
+/* v16 首頁：圖在上、字在下，互不遮擋 */
+.home #stage{margin-top:0!important}.home #view::after{background:linear-gradient(#10141fcc,#10141f44 120px,transparent 200px,transparent calc(var(--c,60%) - 14px),#0f1310 calc(var(--c,60%) + 22px))}
+.hook:not(:empty){background:none;border:0;padding:0;margin-bottom:12px}.hook p{text-shadow:none}
+.again{border-top:1px solid #6b584688;margin-top:12px;padding-top:12px}.again .lb{margin:0 0 8px;font-size:16px}.again .go{min-height:48px;font-size:16px;margin:0 0 8px}
+.ask{white-space:pre-line;font-size:17px;line-height:1.65;margin:12px 0 16px}dialog>.go.warn{position:static;box-shadow:none;margin:0 0 4px;color:#ffb59a}
