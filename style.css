@@ -87,3 +87,6 @@ dialog{padding:16px 22px 0}dialog h2{margin:0}dialog label{margin:10px 0 4px}dia
 .hook:not(:empty){background:none;border:0;padding:0;margin-bottom:12px}.hook p{text-shadow:none}
 .again{border-top:1px solid #6b584688;margin-top:12px;padding-top:12px}.again .lb{margin:0 0 8px;font-size:16px}.again .go{min-height:48px;font-size:16px;margin:0 0 8px}
 .ask{white-space:pre-line;font-size:17px;line-height:1.65;margin:12px 0 16px}dialog>.go.warn{position:static;box-shadow:none;margin:0 0 4px;color:#ffb59a}
+
+/* v17 讀過的旁白淡一點 */
+.n.read{opacity:.6}
